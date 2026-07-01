@@ -1,0 +1,1456 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ACT Practice Test Grader</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=DM+Sans:wght@300;400;500;600&display=swap');
+  :root {
+    --ink:#16242f; --ink2:#33424d;
+    --brand-blue:#1e6396; --brand-blue2:#164a70; --brand-blue-light:#e3edf4;
+    --brand-purple:#9f3f73; --brand-purple2:#7e3159; --brand-purple-light:#f5e8ef;
+    --navy:#15293a; --navy2:#22394d;
+    --cream:#f5f5f4; --cream2:#e3e2df;
+    --green:#2d7a4f; --green-light:#e8f5ee;
+    --red:#b83232; --red-light:#fdeaea;
+    --grey:#8a8a8a; --white:#ffffff;
+    --gold:#c9a84c;
+    --shadow:0 4px 24px rgba(21,41,58,0.10);
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--ink);min-height:100vh;}
+  .header{background:var(--brand-blue);padding:28px 40px;display:flex;align-items:center;gap:18px;border-bottom:3px solid var(--brand-purple);}
+  .header h1{font-family:'Playfair Display',serif;font-size:26px;font-weight:700;color:var(--white);}
+  .header h1 span{color:var(--brand-purple-light);}
+  .container{max-width:980px;margin:0 auto;padding:40px 24px 80px;}
+  .card{background:var(--white);border-radius:16px;box-shadow:var(--shadow);padding:32px;margin-bottom:28px;border:1.5px solid var(--cream2);}
+  .card-title{font-family:'Playfair Display',serif;font-size:20px;font-weight:600;color:var(--ink);margin-bottom:20px;padding-bottom:14px;border-bottom:2px solid var(--cream2);display:flex;align-items:center;gap:10px;}
+  .step-badge{background:var(--brand-blue);color:var(--white);font-family:'DM Sans',sans-serif;font-size:13px;font-weight:600;border-radius:20px;padding:3px 12px;}
+  label{font-size:14px;font-weight:500;color:var(--ink2);display:block;margin-bottom:6px;}
+  input[type="text"],input[type="date"]{width:100%;max-width:100%;min-width:0;padding:12px 16px;border:1.5px solid #d4d2cd;border-radius:10px;font-family:'DM Sans',sans-serif;font-size:15px;color:var(--ink);background:var(--cream);outline:none;transition:border-color 0.2s;box-sizing:border-box;-webkit-appearance:none;appearance:none;}
+  input:focus{border-color:var(--brand-blue);background:var(--white);}
+  .form-row{display:grid;grid-template-columns:1fr 1fr;gap:18px;min-width:0;}
+  .test-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;}
+  .test-btn{border:2px solid var(--cream2);background:var(--cream);border-radius:12px;padding:16px 12px;cursor:pointer;text-align:center;font-family:'DM Sans',sans-serif;font-size:14px;font-weight:500;color:var(--ink2);transition:all 0.2s;}
+  .test-btn:hover{border-color:var(--brand-blue);background:var(--brand-blue-light);}
+  .test-btn.selected{border-color:var(--brand-blue);background:var(--brand-blue);color:var(--white);}
+  .test-icon{font-size:22px;display:block;margin-bottom:6px;}
+  .section-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;}
+  .section-check{display:flex;align-items:center;gap:12px;border:2px solid var(--cream2);border-radius:10px;padding:14px 16px;cursor:pointer;transition:all 0.2s;user-select:none;}
+  .section-check:hover{border-color:var(--brand-blue);}
+  .section-check.checked{border-color:var(--brand-blue);background:var(--brand-blue-light);}
+  .check-box{width:20px;height:20px;border:2px solid #c0bab0;border-radius:5px;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:all 0.2s;}
+  .section-check.checked .check-box{background:var(--brand-blue);border-color:var(--brand-blue);}
+  .check-box svg{display:none;}
+  .section-check.checked .check-box svg{display:block;}
+  .section-label{font-size:14px;font-weight:500;color:var(--ink2);}
+  .section-count{font-size:12px;color:var(--grey);}
+  .answer-table-wrap{overflow-x:auto;}
+  .answer-table{width:100%;border-collapse:collapse;font-size:14px;}
+  .answer-table th{background:var(--brand-blue);color:var(--white);font-size:12px;font-weight:600;padding:10px 12px;text-align:left;white-space:nowrap;}
+  .answer-table th:first-child{border-radius:8px 0 0 0;}
+  .answer-table th:last-child{border-radius:0 8px 0 0;}
+  .answer-table td{padding:8px 10px;border-bottom:1px solid var(--cream2);vertical-align:middle;}
+  .answer-table tr:last-child td{border-bottom:none;}
+  .answer-table tr:nth-child(even) td{background:#f9f8f7;}
+  .q-num-cell{font-weight:700;color:var(--grey);font-size:13px;width:36px;text-align:center;}
+  .topic-cell{font-size:12px;color:var(--grey);max-width:220px;}
+  .field-tag{background:#8a8a8a;color:#fff;font-size:10px;font-weight:700;border-radius:4px;padding:1px 6px;margin-left:4px;vertical-align:middle;display:inline-block;}
+  tr.ft-row{border-left:3px solid var(--grey);}
+  .ans-select{padding:6px 10px;border:1.5px solid #d4d2cd;border-radius:8px;font-family:'DM Sans',sans-serif;font-size:14px;font-weight:600;color:var(--ink);background:var(--white);cursor:pointer;outline:none;transition:all 0.2s;min-width:90px;}
+  .ans-select:focus{border-color:var(--brand-blue);}
+  .ans-select.sel-correct{background:var(--green-light);border-color:var(--green);color:var(--green);}
+  .ans-select.sel-wrong{background:var(--red-light);border-color:var(--red);color:var(--red);}
+  .ans-select.sel-skip{background:#f0f0f0;border-color:#aaa;color:#666;}
+  .result-badge{display:inline-flex;align-items:center;font-size:12px;font-weight:700;padding:3px 10px;border-radius:20px;}
+  .result-badge.correct{background:var(--green-light);color:var(--green);}
+  .result-badge.wrong{background:var(--red-light);color:var(--red);}
+  .result-badge.skip{background:#f0f0f0;color:#888;}
+  .result-badge.none{background:transparent;color:#ccc;}
+  .section-answers{margin-bottom:32px;}
+  .section-answers-title{font-size:16px;font-weight:600;color:var(--ink);margin-bottom:14px;display:flex;align-items:center;gap:8px;}
+  .section-badge{background:var(--cream2);color:var(--ink2);font-size:12px;font-weight:500;padding:3px 10px;border-radius:20px;}
+  .section-divider{border:none;border-top:2px solid var(--cream2);margin:28px 0;}
+  .btn-primary{background:var(--navy);color:var(--white);font-family:'DM Sans',sans-serif;font-size:15px;font-weight:600;padding:14px 32px;border:none;border-radius:10px;cursor:pointer;transition:all 0.2s;display:inline-flex;align-items:center;gap:8px;}
+  .btn-primary:hover{background:var(--navy2);transform:translateY(-1px);}
+  .btn-gold{background:var(--brand-blue);color:var(--white);font-family:'DM Sans',sans-serif;font-size:15px;font-weight:600;padding:14px 32px;border:none;border-radius:10px;cursor:pointer;transition:all 0.2s;display:inline-flex;align-items:center;gap:8px;}
+  .btn-gold:hover{background:var(--brand-blue2);}
+  .btn-outline{background:transparent;color:var(--navy);border:2px solid var(--navy);font-family:'DM Sans',sans-serif;font-size:15px;font-weight:600;padding:12px 28px;border-radius:10px;cursor:pointer;transition:all 0.2s;display:inline-flex;align-items:center;gap:8px;}
+  .btn-outline:hover{background:var(--navy);color:white;}
+  .btn-row-end{display:flex;justify-content:flex-end;gap:12px;margin-top:28px;}
+  .hidden{display:none;}
+  .timing-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin-bottom:24px;}
+  .timing-row{display:flex;align-items:center;justify-content:space-between;background:var(--cream);border-radius:10px;padding:12px 16px;border:1.5px solid var(--cream2);}
+  .timing-label{font-size:13px;font-weight:500;color:var(--ink2);}
+  .timing-input{padding:8px 12px;border:1.5px solid #d4d2cd;border-radius:8px;font-family:'DM Sans',sans-serif;font-size:14px;font-weight:600;color:var(--ink);background:var(--white);outline:none;width:90px;text-align:center;}
+  .timing-input:focus{border-color:var(--brand-blue);}
+  #report{display:none;}
+  .report-header{background:var(--brand-blue);border-radius:16px;padding:32px;margin-bottom:24px;color:var(--white);}
+  .report-title{font-family:'Playfair Display',serif;font-size:28px;font-weight:700;color:var(--white);margin-bottom:6px;}
+  .report-sub{font-size:14px;color:#bbb;}
+  .report-meta{display:flex;gap:28px;margin-top:18px;flex-wrap:wrap;}
+  .report-meta-item label{font-size:11px;color:#aed1e8;text-transform:uppercase;letter-spacing:1px;}
+  .report-meta-item span{font-size:16px;font-weight:600;color:var(--white);display:block;}
+  .score-table{width:100%;border-collapse:collapse;margin-bottom:8px;}
+  .score-table th{background:var(--brand-blue);color:var(--white);font-size:12px;font-weight:600;padding:10px 14px;text-align:left;text-transform:uppercase;letter-spacing:0.5px;}
+  .score-table th:first-child{border-radius:8px 0 0 0;}
+  .score-table th:last-child{border-radius:0 8px 0 0;}
+  .score-table td{padding:10px 14px;border-bottom:1px solid var(--cream2);font-size:14px;}
+  .score-table tr:last-child td{border-bottom:none;}
+  .score-table tr:nth-child(even) td{background:var(--cream);}
+  .correct-mark{color:var(--green);font-weight:700;}
+  .wrong-mark{color:var(--red);font-weight:700;}
+  .skip-mark{color:var(--grey);}
+  .raw-score-row td{background:var(--brand-blue)!important;color:var(--white)!important;font-weight:700;font-size:15px;}
+  .feedback-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px;}
+  .feedback-box{border-radius:12px;padding:20px;}
+  .feedback-box.good{background:var(--green-light);border:1.5px solid #b5ddc8;}
+  .feedback-box.improve{background:var(--red-light);border:1.5px solid #f0c0c0;}
+  .feedback-box h4{font-size:14px;font-weight:700;margin-bottom:10px;display:flex;align-items:center;gap:6px;}
+  .feedback-box.good h4{color:var(--green);}
+  .feedback-box.improve h4{color:var(--red);}
+  .feedback-box ul{list-style:none;}
+  .feedback-box ul li{font-size:13px;padding:5px 0;border-bottom:1px solid rgba(0,0,0,0.06);color:var(--ink2);}
+  .feedback-box ul li:last-child{border-bottom:none;}
+  .topic-tag{display:inline-block;background:rgba(0,0,0,0.06);border-radius:4px;padding:1px 7px;font-size:11px;font-weight:600;margin-right:4px;}
+  .ai-section{margin-top:24px;border:2px solid var(--brand-blue);border-radius:14px;overflow:hidden;}
+  .ai-section-header{background:linear-gradient(135deg,var(--brand-blue) 0%,var(--brand-blue2) 100%);padding:18px 22px;display:flex;align-items:center;gap:12px;}
+  .ai-section-header h4{font-family:'Playfair Display',serif;font-size:17px;font-weight:600;color:var(--white);}
+  .ai-section-header p{font-size:13px;color:#aac9dd;margin-top:2px;}
+  .ai-icon{font-size:28px;}
+  .ai-body{padding:22px;background:#f8fafc;}
+  .tip-block{background:var(--white);border-left:4px solid var(--brand-blue);border-radius:0 10px 10px 0;padding:12px 16px;margin-bottom:10px;font-size:13px;color:var(--ink2);line-height:1.6;}
+  .score-summary{display:flex;gap:14px;flex-wrap:wrap;margin-bottom:24px;}
+  .score-pill{background:var(--white);border:2px solid var(--cream2);border-radius:12px;padding:14px 20px;min-width:130px;}
+  .score-pill .pill-label{font-size:11px;color:var(--grey);text-transform:uppercase;letter-spacing:0.8px;margin-bottom:4px;}
+  .score-pill .pill-score{font-family:'Playfair Display',serif;font-size:28px;font-weight:700;color:var(--ink);}
+  .score-pill .pill-detail{font-size:12px;color:var(--grey);}
+  .composite-box{background:var(--brand-blue);border-radius:16px;padding:28px 32px;margin-bottom:28px;color:var(--white);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:18px;border:2px solid var(--brand-purple);}
+  .composite-box .big{font-family:'Playfair Display',serif;font-size:46px;font-weight:700;}
+  .composite-box .label{font-size:12px;text-transform:uppercase;letter-spacing:1.5px;color:#aed1e8;}
+  .composite-table{width:100%;border-collapse:collapse;margin-top:14px;}
+  .composite-table td,.composite-table th{padding:8px 14px;border-bottom:1px solid rgba(0,0,0,0.18);font-size:13px;}
+  .composite-table th{text-align:left;color:#aed1e8;font-weight:500;text-transform:uppercase;font-size:11px;letter-spacing:0.5px;}
+  @media(max-width:640px){
+    .test-grid{grid-template-columns:1fr 1fr;}
+    .form-row{grid-template-columns:1fr;}
+    .section-grid{grid-template-columns:1fr;}
+    .container{padding:20px 14px 60px;}
+    .card{padding:20px 16px;}
+    .header{padding:18px 16px;}
+    .score-summary{gap:10px;}
+    .score-pill{min-width:100px;padding:12px 14px;}
+    .composite-box{flex-direction:column;align-items:flex-start;}
+  }
+  .pdf-break { scroll-margin-top: 0; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div>
+    <div style="font-family:'DM Sans',sans-serif;font-size:12px;font-weight:500;letter-spacing:1.5px;text-transform:uppercase;margin-bottom:3px;"><span style="color:#6ea370;font-weight:700;">Wildewood</span> <span style="color:var(--white);">Education</span></div>
+    <h1>ACT <span>Test Grader</span></h1>
+  </div>
+</div>
+
+<div class="container">
+
+  <!-- STEP 1 -->
+  <div class="card" id="step1">
+    <div class="card-title"><span class="step-badge">Step 1</span> Student Information</div>
+    <div class="form-row">
+      <div><label for="studentName">Student Name</label><input type="text" id="studentName" placeholder="Enter your name"></div>
+      <div><label for="dateCompleted">Date Completed</label><input type="date" id="dateCompleted"></div>
+    </div>
+  </div>
+
+  <!-- STEP 2: Test Selection -->
+  <div class="card" id="step2">
+    <div class="card-title"><span class="step-badge">Step 2</span> Select Your Test</div>
+    <div class="test-grid">
+      <button class="test-btn" onclick="selectTest(1)"><span class="test-icon">📝</span>Practice Test 1<br><span style="font-size:11px;font-weight:400;opacity:0.75;">Form 25MC1</span></button>
+      <button class="test-btn" onclick="selectTest(2)"><span class="test-icon">📝</span>Practice Test 2<br><span style="font-size:11px;font-weight:400;opacity:0.75;">Form 25MC5</span></button>
+      <button class="test-btn" onclick="selectTest(3)"><span class="test-icon">📝</span>Practice Test 3<br><span style="font-size:11px;font-weight:400;opacity:0.75;">Form 25MC3</span></button>
+    </div>
+  </div>
+
+  <!-- STEP 3: Section Selection -->
+  <div class="card hidden" id="step3">
+    <div class="card-title"><span class="step-badge">Step 3</span> Select Sections to Grade</div>
+    <div class="section-grid">
+      <div class="section-check" id="sc-eng" onclick="toggleSection('eng')">
+        <div class="check-box"><svg width="12" height="10" viewBox="0 0 12 10" fill="none"><path d="M1 5l3.5 3.5L11 1" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+        <div><div class="section-label">English</div><div class="section-count">50 questions &middot; 35 minutes</div></div>
+      </div>
+      <div class="section-check" id="sc-math" onclick="toggleSection('math')">
+        <div class="check-box"><svg width="12" height="10" viewBox="0 0 12 10" fill="none"><path d="M1 5l3.5 3.5L11 1" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+        <div><div class="section-label">Mathematics</div><div class="section-count">45 questions &middot; 50 minutes</div></div>
+      </div>
+      <div class="section-check" id="sc-read" onclick="toggleSection('read')">
+        <div class="check-box"><svg width="12" height="10" viewBox="0 0 12 10" fill="none"><path d="M1 5l3.5 3.5L11 1" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+        <div><div class="section-label">Reading</div><div class="section-count">36 questions &middot; 40 minutes</div></div>
+      </div>
+      <div class="section-check" id="sc-sci" onclick="toggleSection('sci')">
+        <div class="check-box"><svg width="12" height="10" viewBox="0 0 12 10" fill="none"><path d="M1 5l3.5 3.5L11 1" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+        <div><div class="section-label">Science</div><div class="section-count">40 questions &middot; 40 minutes</div></div>
+      </div>
+    </div>
+    <div class="btn-row-end">
+      <button class="btn-outline" onclick="resetTest()">&larr; Back</button>
+      <button class="btn-primary" onclick="proceedToAnswers()">Continue &rarr;</button>
+    </div>
+  </div>
+
+  <!-- STEP 4: Answer Entry -->
+  <div class="card hidden" id="step4">
+    <div class="card-title"><span class="step-badge">Step 4</span> Enter Your Answers</div>
+    <p style="font-size:13px;color:var(--grey);margin-bottom:24px;">Select your answer for each question. Select <strong>Skip / Omit</strong> if you left a question blank. (No guessing penalty on the ACT &mdash; every question is worth answering!)</p>
+    <div id="answer-sections"></div>
+
+    <!-- Section Timing -->
+    <div id="timing-section" style="margin-top:8px;">
+      <div style="font-size:15px;font-weight:600;color:var(--ink);margin-bottom:6px;padding-bottom:10px;border-top:2px solid var(--cream2);padding-top:20px;">Section Timing <span style="font-size:13px;font-weight:400;color:var(--grey);">(optional)</span></div>
+      <p style="font-size:13px;color:var(--grey);margin-bottom:16px;">How long did you spend on each section? Enter the total minutes.</p>
+      <div class="timing-grid" id="timing-inputs"></div>
+    </div>
+
+    <div class="btn-row-end">
+      <button class="btn-outline" onclick="backToSections()">&larr; Back</button>
+      <button class="btn-primary" onclick="generateReport()">&#128202; Generate Report</button>
+    </div>
+  </div>
+
+  <!-- REPORT -->
+  <div id="report">
+    <div class="report-header">
+      <div style="font-size:11px;font-weight:500;letter-spacing:1.5px;text-transform:uppercase;margin-bottom:6px;"><span style="color:#6ea370;font-weight:700;">Wildewood</span> <span style="color:var(--white);">Education</span></div>
+      <div class="report-title">ACT <span id="rep-testnum"></span> &mdash; Score Report</div>
+      <div class="report-sub">Personalized performance analysis</div>
+      <div class="report-meta">
+        <div class="report-meta-item"><label>Student</label><span id="rep-name">&mdash;</span></div>
+        <div class="report-meta-item"><label>Date</label><span id="rep-date">&mdash;</span></div>
+      </div>
+    </div>
+
+    <div class="card" id="compositeCard" style="display:none;">
+      <div class="card-title">Composite Score</div>
+      <div class="composite-box">
+        <div>
+          <div class="label">Estimated Composite Score</div>
+          <div class="big" id="rep-composite">&mdash;</div>
+          <div class="label" style="margin-top:14px;" id="rep-stem-label"></div>
+          <div class="big" id="rep-stem" style="font-size:24px;"></div>
+        </div>
+        <table class="composite-table" id="composite-table-body" style="flex:1;min-width:260px;">
+          <thead><tr><th>Section</th><th>Raw Score</th><th>Scaled Score</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div id="reportBody"></div>
+    <div class="btn-row-end no-print" style="margin-top:16px;">
+      <button class="btn-gold" onclick="downloadPDF()">&#11015; Download PDF Report</button>
+      <button class="btn-primary" onclick="resetAll()">&#8617; Start Over</button>
+    </div>
+  </div>
+
+</div>
+
+<div style="text-align:center;padding:24px 0 32px;font-family:'DM Sans',sans-serif;font-size:11px;color:#bbb;letter-spacing:0.5px;">
+  Wildewood Education Group LLC
+</div>
+
+<script>
+// ─── STATE ────────────────────────────────────────────────────────────────────
+const state = { test: null, sections: [], answers: {}, sectionTimes: {} };
+
+const SECTION_DEFS = {
+  eng:  { label: 'English',     short: 'English',     count: 50, allotted: 35, oddChoices: ['A','B','C','D'], evenChoices: ['F','G','H','J'] },
+  math: { label: 'Mathematics', short: 'Math',         count: 45, allotted: 50, oddChoices: ['A','B','C','D'], evenChoices: ['F','G','H','J'] },
+  read: { label: 'Reading',     short: 'Reading',      count: 36, allotted: 40, oddChoices: ['A','B','C','D'], evenChoices: ['F','G','H','J'] },
+  sci:  { label: 'Science',     short: 'Science',      count: 40, allotted: 40, oddChoices: ['A','B','C','D'], evenChoices: ['F','G','H','J'] }
+};
+
+// ─── TEST LABELS ──────────────────────────────────────────────────────────────
+const TEST_LABELS = { 1: 'Practice Test 1 (Form 25MC1)', 2: 'Practice Test 2 (Form 25MC5)', 3: 'Practice Test 3 (Form 25MC3)' };
+
+// ─── ANSWER KEYS ──────────────────────────────────────────────────────────────
+// Slot 1 = "Practice Test 1", ACT Form 25MC1 (2025/2026), per ACT's official
+// "ACT National Online Practice Test 1 Scoring Key."
+// Slot 2 = "Practice Test 2", ACT Form 25MC5 (2025/2026), per ACT's official
+// "ACT National Online Practice Test 2 Scoring Key."
+// Slot 3 = "Practice Test 3", ACT Form 25MC3 (2025/2026), per the official
+// PrepSharp answer key.
+// Each item is { q, c, ns, t, e }: c is the correct choice, ns marks a
+// field-test (unscored) question, t is the topic tag, and e is a short
+// explanation. Field-test questions still show up for practice and review
+// (including whether the student got them right or wrong), but they are
+// excluded from the raw-score / scaled-score calculation, matching how the
+// Enhanced ACT actually scores each section (10 unscored English, 4
+// unscored Math, 9 unscored Reading, 6 unscored Science questions per form).
+// Note: on the real answer document the ovals are printed generically as
+// A/B/C/D for every row, but the actual test booklet alternates A-D on
+// odd-numbered questions and F-G-H-J on even-numbered questions — the
+// letters below already reflect that conversion (e.g. a key value of "B" on
+// an even question becomes "G", the 2nd option, not literal "B").
+function K(q,c,t,e)  { return { q: q, c: c, ns: false, t: t, e: e }; }
+function NK(q,c,t,e) { return { q: q, c: c, ns: true,  t: t, e: e }; }
+
+const T1_ENG = [
+K(1,'C','Sentence Structure — Run-Ons & Comma Splices','"At first, Brazilian chef... 1999, people told him..." is a comma splice joining two independent clauses. "When Brazilian chef Alex Atala opened his restaurant... 1999," turns the first clause into a subordinate clause that correctly attaches to "people told him he\'d never succeed."'),
+K(2,'G','Punctuation — Appositives & Nonessential Info','The sentence already uses a dash later ("ants—in innovative ways"), so the nonessential example list needs a matching dash, not a comma, to open it: "ingredients—such as manioc root."'),
+K(3,'A','Word Choice & Precision','The writer wants to emphasize the positive experience of diners; "thrilled" is positive, while "mystified," "shocked," and "startled" all suggest confusion or alarm rather than enjoyment.'),
+K(4,'F','Transitions','"Still, Atala felt he could do more for his country and its cuisine" bridges the prior paragraph\'s discussion of his restaurant\'s success with this paragraph\'s focus on his broader mission through Instituto Atá.'),
+K(5,'A','Grammar — Pronouns','"Tree" is singular, so it needs the singular possessive pronoun "its" (no apostrophe): "the tree dies once its large heart is removed" is correct as written.'),
+K(6,'F','Rhetorical Skills — Purpose & Tone','"Live to yield" matches the essay\'s straightforward, informative tone; "pull through and spawn," "continue to churn out," and "keep doling out" are all too casual/colloquial for the context.'),
+K(7,'D','Sentence Structure — Wordiness & Redundancy','"Know-how they have" is redundant, since "know-how" already implies possession. "Knowledge of local plants," states the idea once, without repeating ownership or adding an unnecessary location phrase.'),
+K(8,'J','Grammar — Modifiers','"Centuries that use" incorrectly implies the centuries themselves use the techniques. "Centuries, using indigenous agricultural techniques," correctly uses a participial phrase modifying the women who farmed the peppers.'),
+K(9,'B','Grammar — Subject-Verb Agreement','The subject is the singular gerund phrase "Partnering with Instituto Atá," which needs the singular verb "has enabled," not the plural "have enabled."'),
+K(10,'G','Word Choice & Precision','"Transforming" best captures Atala\'s active role in changing and elevating Brazil\'s food culture — more precise than "deciphering" (which means figuring out, not changing) or the negative "dislocating"/"contorting."'),
+K(11,'B','Punctuation — Appositives & Nonessential Info','"A medieval author and dramatist" is an appositive renaming Hrosvitha and needs a comma (not a dash) to close it, matching the comma that opens it after her name.'),
+K(12,'J','Sentence Structure — Run-Ons & Comma Splices','"She entered the abbey at Gandersheim, it was well known..." is a comma splice. Turning the second clause into an appositive — "Gandersheim, an abbey well known as a significant center of learning" — fixes it.'),
+K(13,'C','Rhetorical Skills — Purpose & Tone','The essay maintains a formal, informative tone; "allowed her to retain" matches that register, while "made it okay for her to keep," "hang on to," and "keep up" are all too informal.'),
+K(14,'H','Transitions','The chastity vow "absolved her of an obligation to marry," which is what let Hrosvitha "keep her financial status" and gain independence — a cause-and-effect relationship, so "As a result," fits better than a contrast word.'),
+K(15,'D','Rhetorical Skills — Purpose & Tone','The question asks for the choice that shows each historical epic covered different subject matter; "(one about the court of Otto I, the other about..." explicitly distinguishes the two, unlike the other options.'),
+K(16,'J','Punctuation — Commas','"A stretch of Route 66 that is surrounded by arid New Mexico hills" is a restrictive clause identifying which stretch — it needs no internal commas, and no comma belongs after "highway" either.'),
+K(17,'D','Sentence Structure — Wordiness & Redundancy','The passage already established "I roll down the windows," so restating "windows rolled down" here is redundant. "Into the rearview mirror," keeps the idea without repeating it.'),
+K(18,'H','Rhetorical Skills — Adding/Deleting Information','"Like a built-in alarm for drivers who drift too close to the road\'s edge" explains a primary function of ordinary rumble strips — deleting it would lose that functional clarification.'),
+K(19,'A','Sentence Structure — Wordiness & Redundancy','The sentence already establishes the location ("out of Albuquerque") and the "musical" nature of the strips, so choices restating the location, timeframe, or "that play music" are redundant; "were installed" avoids repeating info already given.'),
+K(20,'J','Organization & Sentence Placement','The rest of the essay (through "I feel like everything is going to be just fine") focuses on the narrator\'s personal emotional response to the detour, which "this detour on our drive home never fails to buoy my spirits" sets up directly.'),
+K(21,'A','Grammar — Verb Tense & Form','The essay is written in a consistent present tense throughout ("I turn off," "I roll down"), so "fades" (present tense) matches that ongoing narrative voice.'),
+K(22,'F','Grammar — Pronouns','"Who" correctly refers to people (the boys) as the subject of "have been lulled." "Whom" is the objective case (wrong here), "they have" would create a comma splice, and "whose" is possessive and doesn\'t fit.'),
+K(23,'C','Transitions','The narrator\'s calm feeling is presented as temporary, not permanent — "For now," signals that this peace is current but may not last, matching the reflective tone of the ending.'),
+K(24,'H','Rhetorical Skills — Adding/Deleting Information','Adding a sentence about a different musical road in California would shift focus away from the New Mexico road and the narrator\'s personal experience with it, which is the essay\'s actual focus.'),
+K(25,'D','Organization & Sentence Placement','"It is marvelously quiet" describes the peaceful hush after the song ends and the boys have calmed down — it fits right before "I stop worrying about work..." in paragraph 4 (Point D), not the moment before the strips start playing.'),
+K(26,'G','Rhetorical Skills — Adding/Deleting Information','The underlined parenthetical "(legal and ethical management, care, documentation, and use)" defines what "stewardship" means; removing it would lose that clarification of the term.'),
+K(27,'D','Grammar — Subject-Verb Agreement','"When displaying X limits Y" isn\'t grammatical — the sentence needs a subject that matches its verb. "Displaying such a small portion of artifacts severely limits public access" correctly pairs the gerund-phrase subject with "limits."'),
+K(28,'F','Grammar — Subject-Verb Agreement','The singular subject "visible storage" correctly takes the singular verb "provides," as written.'),
+K(29,'A','Word Choice & Precision','"Between" is used for a two-part relationship — here, this one artifact versus the rest of the objects as a group — so "between it and the other objects" is correct; "among" would be used without that clear pairing.'),
+K(30,'G','Transitions','The sentence contrasts traditional display (artifacts spaced apart) with visible storage (artifacts placed close together), so the contrast word "Conversely," fits best.'),
+K(31,'C','Grammar — Pronouns','"Where it" incorrectly uses a place-pronoun to refer to "pottery." "That" correctly serves as the relative pronoun referring back to "pottery" as the object of "positioned."'),
+K(32,'F','Rhetorical Skills — Adding/Deleting Information','The parenthetical "(whether because of light sensitivity or the request of a donor)" gives concrete, specific examples explaining why some objects can never be displayed, directly supporting the sentence\'s claim.'),
+K(33,'A','Punctuation — Appositives & Nonessential Info','Em dashes correctly set off the parenthetical "and should" within "can...be viewed," with a matching dash on both sides, as written.'),
+K(34,'H','Transitions','The sentence describes a straightforward result of a museum\'s choice to use visible storage, not a contrast — "When a museum designates areas for visible storage, it uses space efficiently" fits that cause-and-effect relationship better than "Whereas."'),
+K(35,'A','Organization & Sentence Placement','"This potentially compromises stewardship" connects directly to the prior sentence about storage space being difficult to find for delicate items — inadequate storage is exactly what would compromise the museum\'s stewardship of its collection.'),
+K(36,'G','Rhetorical Skills — Adding/Deleting Information','"Which can measure up to thirteen feet wide and seven feet thick" is specific information that underscores just how enormous the weavers\' nests are — removing it would lose that emphasis.'),
+K(37,'B','Word Choice & Precision','"Carelessly plunked-down haystacks" uses vivid, playful imagery that evokes the nests\' disorganized appearance, fitting the writer\'s goal better than the vaguer, plainer alternatives.'),
+K(38,'H','Style — Parallel Structure','The list of actions after "by" should stay parallel: "flying... squeezing... continuing..." "Squeezing" (a gerund) matches "flying" and "continuing," while "it squeezes" and "to squeeze" break the pattern.'),
+K(39,'D','Sentence Structure — Wordiness & Redundancy','The sentence already establishes the birds huddle "as a group" and that Kalahari nights get cold, so restating "together," "temperature drops," or "it\'s cold" is redundant; "for warmth during the cold Kalahari nights" states it once.'),
+K(40,'J','Grammar — Pronouns','"There" is a place-word and doesn\'t fit here; "its" is the correct possessive pronoun referring back to "communal living," with no apostrophe needed.'),
+NK(41,'A','Style — Parallel Structure','The vivid descriptive noun phrases established earlier in the sentence ("layers of petals," "intricate spirals and rosettes," "teardrops bending within circles") call for "dizzying mazes of lines" to keep that same descriptive pattern. Field-test question — not counted toward your score.'),
+NK(42,'G','Grammar — Modifiers','"Century\'s-oldest" misuses a possessive apostrophe; "centuries-old" is the correct hyphenated compound adjective meaning many centuries in age. Field-test question — not counted toward your score.'),
+NK(43,'D','Rhetorical Skills — Adding/Deleting Information','The sentence about paj ntaub becoming "increasingly made in lighter, softer shades today" is irrelevant to this paragraph\'s job of introducing Pang Xiong\'s connection to the craft, so it should be deleted. Field-test question — not counted toward your score.'),
+NK(44,'H','Organization & Sentence Placement','Moving the parenthetical to after "clothing" — "Flower cloth is made to be worn as clothing (commonly as a shirt, dress, coat, or collar) and, depending on..." — places the clarifying detail right where it\'s needed, after "clothing" is introduced. Field-test question — not counted toward your score.'),
+NK(45,'D','Rhetorical Skills — Purpose & Tone','The prior sentence mentions pattern names like "elephant\'s foot" and animal images — nature-based themes — so "celebrates the natural world" builds directly on that established idea. Field-test question — not counted toward your score.'),
+NK(46,'F','Punctuation — Commas','"In which" correctly introduces a nonessential clause describing the technique, and needs a comma before it, as written. Field-test question — not counted toward your score.'),
+NK(47,'B','Grammar — Pronouns','"Its surface" is ambiguous — it could refer to "overstitching" instead of "fabric." "The surface of the fabric" removes that unclear pronoun reference. Field-test question — not counted toward your score.'),
+NK(48,'F','Rhetorical Skills — Purpose & Tone','Changing to "mass-produced" creates a clearer contrast between the homogeneous, factory-made clothing popular today and the handcrafted paj ntaub Pang Xiong grew up wearing. Field-test question — not counted toward your score.'),
+NK(49,'D','Transitions','The prior sentence describes Pang Xiong\'s childhood, when her clothing was also handcrafted paj ntaub — so there isn\'t a real contrast for "However" to signal here; no transition is needed. Field-test question — not counted toward your score.'),
+NK(50,'H','Rhetorical Skills — Adding/Deleting Information','The final sentence describes Pang Xiong "showing a new generation the joys of paj ntaub" — a detail about her formal apprenticeship with nine young Hmong women builds directly on that idea of teaching the next generation. Field-test question — not counted toward your score.')
+];
+
+const T2_ENG = [
+K(1,'D','Sentence Structure — Wordiness & Redundancy','"This multiday tournament in summer" repeats info already given by "Every summer" and "central Mississippi" earlier in the sentence, so the plain "multiday tournament" is least redundant.'),
+K(2,'H','Punctuation — Appositives & Nonessential Info','The original doubles up dashes AND parentheses around "(ball)." Using parentheses alone, with no extra punctuation, cleanly sets off the brief clarifying gloss "towa (ball)."'),
+K(3,'D','Sentence Structure — Run-Ons & Comma Splices','"they hold two kabocca, these are sticks made..." is a comma splice joining two independent clauses; dropping "these are" turns "sticks made of hardwood..." into a descriptive appositive instead of a second full clause.'),
+K(4,'J','Rhetorical Skills — Adding/Deleting Information','Kabocca\'s use to catch, carry, and throw the ball was already explained in the previous paragraph, so restating it here is redundant — the sentence should be deleted.'),
+K(5,'D','Organization & Sentence Placement','Paragraph 3 goes on to explain the nickname "the little brother of war" and how communities used stickball to settle disputes, so "Historically, stickball played an important role in resolving conflicts" is the sentence that best sets that up.'),
+K(6,'H','Grammar — Subject-Verb Agreement','"Rules" is plural, so it needs the plural verb "were," not "was": "there were almost no rules."'),
+K(7,'C','Rhetorical Skills — Adding/Deleting Information','"From one hundred feet to five miles" gives the concrete, specific detail about field length the question asks for, unlike the vaguer alternatives.'),
+K(8,'H','Sentence Structure — Run-Ons & Comma Splices','"do not wear pads or helmets, also many play barefoot" incorrectly uses "also" to join two independent clauses; the coordinating conjunction "and" fixes the comma splice.'),
+K(9,'B','Organization & Sentence Placement','The new sentence about players not touching the ball with their hands fits logically at Point B, right after paragraph 2 explains how players use the kabocca sticks to catch, carry, and throw the towa.'),
+K(10,'F','Overall Passage Purpose','The essay explains how Choctaw stickball is played (equipment, scoring, rules) and why it matters to the community (heritage, conflict resolution, modern revival) — matching "explains how...is played and why it is important."'),
+K(11,'A','Punctuation — Commas','"district, Polish architect Jakub Szczęsny noticed..." is correct as written: a comma closes the introductory phrase ("district,"), and "Polish architect" functions as an essential title directly before the name, needing no comma of its own.'),
+K(12,'G','Rhetorical Skills — Adding/Deleting Information','To set up a direct age contrast with the "contemporary, concrete apartment building," the other building needs its own age-specific description; "a pre–World War II brick rooming house," supplies that contrast.'),
+K(13,'C','Organization & Sentence Placement','Chronologically, Szczęsny first notices the gap (Sentence 2), then imagines transforming it (Sentence 3), and only then begins designing the house (Sentence 1) — so the logical order is 2, 3, 1.'),
+K(14,'H','Word Choice & Precision','"Sliver" precisely conveys the narrowness of the space, while "spread" suggests something wide (the opposite meaning), and "sample" and "speck" don\'t fit "of space" idiomatically.'),
+K(15,'B','Sentence Structure — Run-Ons & Comma Splices','As written, "apply for a short stay...use the space" lacks a connector between the two verbs. Adding "and" — "apply for a short stay and, as Keret explains it, use the space..." — correctly joins the compound predicate.'),
+NK(16,'H','Rhetorical Skills — Purpose & Tone','The original ("collecting pennies in a piggy bank") more clearly suggests nostalgia may be hindering the penny\'s retirement, setting up the tension with "it\'s time to do the practical thing" — the revision would lose that contrast. Field-test question — not counted toward your score.'),
+NK(17,'B','Organization & Sentence Placement','Sentence 1 states the general claim (pennies aren\'t cheap to produce); Sentence 3 gives the specific 2022 cost-per-penny figure; Sentence 2 then refers back to "that year" from Sentence 3 — so the logical order is 1, 3, 2. Field-test question — not counted toward your score.'),
+NK(18,'J','Punctuation — Apostrophes & Possessives','"Reach into the registers\'" removes the unneeded comma after "reach" and uses the correct plural possessive apostrophe ("registers\'," belonging to multiple registers). Field-test question — not counted toward your score.'),
+NK(19,'D','Sentence Structure — Wordiness & Redundancy','"Billions of cash transactions are made each year" states the idea once without repeating "annually" or re-explaining that cash is "physical money exchanged for goods," which the essay has already established. Field-test question — not counted toward your score.'),
+NK(20,'F','Rhetorical Skills — Adding/Deleting Information','The underlined portion suggests that penny proponents — often zinc-mining lobbyists — may be motivated by self-interest rather than the public good; deleting it would lose that suggestion. Field-test question — not counted toward your score.'),
+NK(21,'C','Rhetorical Skills — Adding/Deleting Information','The new sentence about Americans disliking inflation-driven price increases doesn\'t address the writer\'s actual rebuttal here, which is about Canada\'s rounding system — it\'s unrelated to that specific argument. Field-test question — not counted toward your score.'),
+NK(22,'G','Word Choice & Precision','The sentence needs "it\'s" (the contraction "it is," not the possessive "its") and "than" (used for comparisons, not "then," which refers to time): "it\'s a wash; overall, consumers pay no more or no less than they did." Field-test question — not counted toward your score.'),
+NK(23,'B','Rhetorical Skills — Purpose & Tone','"Have been reluctant to act" matches the essay\'s straightforward, informative tone, unlike the overly formal original or the too-casual "haven\'t closed the deal"/"haven\'t ratified a thing." Field-test question — not counted toward your score.'),
+NK(24,'G','Word Choice & Precision','"Negligible" (having little to no practical value) most precisely captures the penny\'s near-worthless purchasing power, echoing the essay\'s earlier claim that the penny has "almost zero purchasing power." Field-test question — not counted toward your score.'),
+NK(25,'A','Rhetorical Skills — Purpose & Tone','The original — cutting Mint costs while giving cashiers back their time — restates the essay\'s two central arguments (the cost of producing pennies and the "penny tax" on cashiers\' time), making it the most effective conclusion. Field-test question — not counted toward your score.'),
+K(26,'J','Transitions','This sentence continues describing the very carelessness that shocked Frost in the previous sentence, rather than contrasting with it, so no transition word is needed here.'),
+K(27,'B','Transitions','"Thanks to experience she\'d gained on a formal archaeological land dig" leads directly into the point that follows — that excavation should use "the same systematic approach used on land."'),
+K(28,'J','Grammar — Pronouns','"Its" (no apostrophe) is the correct singular possessive referring back to "the ship." "Its\'" isn\'t a real word, and "it\'s" is a contraction of "it is," which wouldn\'t make sense here.'),
+K(29,'C','Grammar — Pronouns','"Them" is a vague pronoun with no clear antecedent — no specific group of people was named before this. "Scholars" replaces it with a concrete noun identifying who held the belief.'),
+K(30,'F','Sentence Structure — Wordiness & Redundancy','The sentence already states "Beginning in 1971" and describes the "2,200-year-old Punic...warship off the coast of Sicily," so repeating any of that information (as in the other choices) is redundant; plain "excavation" is least redundant.'),
+K(31,'D','Sentence Structure — Run-Ons & Comma Splices','As written, the sentence has no independent clause — it\'s all subordinate ("During that time, as...recovered artifacts...along the way"). Removing "as" and changing "recovered" to a normal past-tense verb creates a complete sentence: "Frost\'s team recovered artifacts..."'),
+K(32,'H','Grammar — Subject-Verb Agreement','The subject "remnants" is plural, so it needs the plural verb "were," not the singular "was."'),
+K(33,'D','Sentence Structure — Wordiness & Redundancy','"All at once" already establishes that the revealing and making of history happened simultaneously, so restating that idea again ("at the same time," "simultaneously," "concurrently") is redundant; plain "history was" is least redundant.'),
+K(34,'F','Organization & Sentence Placement','This quote about Frost\'s enthusiasm for diving ("time spent on the surface is time wasted") reinforces the passion for exploring described at the very start of paragraph 1, making Point A the most logical placement.'),
+K(35,'C','Overall Passage Purpose','The essay is really a profile of Frost and her specific contributions to maritime archaeology, not a broader survey of how the field itself has evolved over time — matching "it focuses instead on Frost and some of her most important contributions."'),
+K(36,'F','Punctuation — Commas','"Peering through light-polluted skies" is a participial phrase correctly modifying "astronomer" with no punctuation needed, since it directly follows and describes the noun it modifies.'),
+K(37,'C','Sentence Structure — Run-Ons & Comma Splices','As written, "collapse, forming stars" is just a participial phrase with no independent clause, leaving the whole "When..." sentence a fragment. Adding an independent clause after the comma — "collapse, stars form" — completes the sentence.'),
+K(38,'J','Punctuation — Appositives & Nonessential Info','"The nebula, home to thousands of young stars, is often called..." correctly turns the description into a nonessential appositive set off by commas, removing the extra, ungrammatical repeated verb "is" found in the original.'),
+K(39,'D','Organization & Sentence Placement','The new sentence gives physical facts about the nebula (distance, composition), which fits most logically right after the nebula is first named, at Point D — just before the next paragraph explains how it forms stars.'),
+K(40,'J','Transitions','"So," correctly signals cause and effect: because the narrator couldn\'t improve the view, he switched eyepieces and tried a new technique — "coincidentally" doesn\'t fit, since nothing coincidental is being described.'),
+K(41,'B','Rhetorical Skills — Adding/Deleting Information','The sentence directly explains the averted-vision principle that the narrator goes on to use successfully, so it should be kept for exactly that reason.'),
+K(42,'F','Word Choice & Precision','"Illuminated by four bright young stars" precisely captures the stars lighting up the cluster; "emanated," "emulated," and "eliminated" don\'t fit the intended meaning.'),
+K(43,'A','Punctuation — Apostrophes & Possessives','"Birds\' eggs" correctly uses the plural possessive apostrophe (eggs belonging to birds, in general), as opposed to the singular "bird\'s," the missing apostrophe in "birds eggs," or the misplaced one in "bird eggs\'."'),
+K(44,'J','Rhetorical Skills — Purpose & Tone','This choice ties back to the essay\'s opening paragraph about the narrator\'s winter trek and plays on "change in focus" — both the literal eyepiece switch and the essay\'s broader lesson — making it the strongest full-circle conclusion.'),
+K(45,'B','Overall Passage Purpose','The essay recounts one single stargazing session from start to finish — setting up the telescope through observing the nebula — matching "describes a stargazing session from start to finish," not "several past adventures."'),
+K(46,'J','Punctuation — Appositives & Nonessential Info','"Pittsburgh resident Eric Singer" functions as a title-plus-name construction (like "photographer Martin Klimas"), which needs no commas at all.'),
+K(47,'C','Grammar — Subject-Verb Agreement','The true subject of the verb is "the set" (singular), not "mallets," so the sentence needs the singular verb "is": "the set of mallets is built in."'),
+K(48,'J','Rhetorical Skills — Purpose & Tone','The essay\'s tone is otherwise measured and informative, so the plain "play an entire song." matches that consistent tone better than the overly casual "get this," "wow," or the redundant, exclamatory "whole entire song!"'),
+K(49,'A','Organization & Sentence Placement','Sentence 3 already sits in a logical spot: right after Sentence 2 explains that a standard xylophone needs a musician, Sentence 3\'s contrast ("The XyloBot, however, needs no musician") flows naturally into Sentence 4\'s explanation of the built-in mallets.'),
+K(50,'J','Overall Passage Purpose','The essay is more focused on describing Singer\'s artistry and the design of his robotic instruments than on tracing the inspiration that led to a new invention, matching "it is more focused on describing his artistry and the designs of his robotic instruments."')
+];
+
+const T3_ENG = [
+K(1,'D','Punctuation — Commas','"in the mantas she swam amongst" restricts which variations are meant, so it\'s essential — no comma belongs before it. D removes the unneeded comma.'),
+K(2,'F','Grammar — Subject-Verb Agreement','The subject is the singular "skin" ("The skin of all mantas... is embedded"), so the singular verb "is" is correct as written.'),
+K(3,'A','Organization & Sentence Placement','"Some of the data were basic" sets up a contrast with Sentence 2 ("Other data required a closer look"), so it belongs right after Sentence 1.'),
+K(4,'H','Rhetorical Skills — Purpose & Tone','"had the evidence to announce" is the only option that signals the announcement was grounded in data, matching the question\'s goal.'),
+K(5,'D','Rhetorical Skills — Purpose & Tone','Only D ("mantas have a devoted and expert researcher") implies Dr. Marshall\'s work — and manta research generally — will continue.'),
+K(6,'J','Sentence Structure — Wordiness & Redundancy','"temperature, helping" is the cleanest option; "in effect" and "this helps" are redundant restatements of the same idea, and the semicolon in F creates a fragment.'),
+K(7,'A','Punctuation — Appositives & Nonessential Info','"particularly in the bark of the willow tree" is a nonessential aside and is correctly set off by commas on both sides as written.'),
+K(8,'G','Transitions','The paragraph pivots to willow bark falling out of favor in Europe; G ("While the use of willow bark remained a commonplace method... around the world,") sets up that contrast before the "but" shift.'),
+K(9,'C','Punctuation — Commas','"however" is a parenthetical interrupter here and needs commas on both sides: "bark, however, was expensive."'),
+K(10,'F','Transitions','"Consequently" correctly signals that cinchona\'s expense caused Stone to seek a substitute.'),
+K(11,'D','Grammar — Verb Tense & Form','The past participle of "begin" is "begun," not "began" — simple past "began" is the correct form here ("Stone began to seek...").'),
+K(12,'H','Grammar — Pronouns','"added its" is correct on both counts: "added" stays in the simple past tense to match "pulverized," and "its" (no apostrophe) is the correct possessive form.'),
+K(13,'B','Rhetorical Skills — Purpose & Tone','"He tested his new concoction" best emphasizes that Stone was experimenting, exactly what the question asks for.'),
+K(14,'J','Sentence Structure — Run-Ons & Comma Splices','Splitting into two sentences ("fevers. It then...") avoids the comma splice created by joining two independent clauses with just a comma.'),
+K(15,'B','Overall Passage Purpose','The essay traces willow bark\'s medicinal use from antiquity through its refinement into modern aspirin — exactly what B describes.'),
+K(16,'J','Sentence Structure — Wordiness & Redundancy','"photographer Martin Klimas carefully pours paint" states the action directly and avoids the wordy, indirect phrasing of the other choices.'),
+K(17,'A','Word Choice & Precision','"level with" precisely captures that the camera is positioned at the same height as the paint puddle.'),
+K(18,'F','Grammar — Subject-Verb Agreement','The plural subject "vibrations" needs the plural verb "cause," which is what\'s already there.'),
+K(19,'A','Rhetorical Skills — Purpose & Tone','The plain, direct phrasing ("image that Klimas\'s camera captures—") best matches the essay\'s accessible tone, avoiding the overly cute language in the other options.'),
+K(20,'F','Rhetorical Skills — Adding/Deleting Information','The quote about leaving "the creation of the picture to the sound itself" directly supports the point that each photo is unique to its song — the most relevant quote here.'),
+K(21,'A','Word Choice & Precision','"daunted" best conveys that the gorge\'s features intimidated and discouraged builders, which is exactly what the question asks for.'),
+K(22,'H','Punctuation — Colons & Semicolons','The clause before the colon ("Their design went beyond practicalities") is a complete sentence, and the colon correctly introduces the explanation that follows.'),
+K(23,'D','Sentence Structure — Wordiness & Redundancy','"Roadside overlooks with benches" already implies a place to sit, so "for sitting by the road" is redundant and should be deleted.'),
+K(24,'H','Grammar — Pronouns','"road and environment" replaces the vague pronouns "that/this/it" with the specific nouns being contrasted, fixing the unclear reference.'),
+K(25,'A','Rhetorical Skills — Adding/Deleting Information','"an unprecedented five" adds a concrete, impressive detail about the design that supports the paragraph\'s point about the highway\'s engineering.'),
+K(26,'G','Transitions','"When Oregon built a new road along the Columbia" ties the cause directly to its effect, more precisely than the vague "In time,".'),
+K(27,'C','Word Choice & Precision','"rekindled" correctly implies interest had existed before and was revived, matching the paragraph\'s point that this wasn\'t a brand-new phenomenon.'),
+K(28,'G','Style — Parallel Structure','The previous two sentences use a passive, subject-first pattern ("Damaged bridges... have been rebuilt"); G ("Rubble-filled tunnels have been emptied and strengthened") matches that pattern.'),
+K(29,'C','Rhetorical Skills — Purpose & Tone','C references "the splendor of the highway that Hill and Lancaster envisioned," tying the conclusion back to the highway\'s original design discussed in paragraph 1.'),
+K(30,'J','Organization & Sentence Placement','"The rest of the highway fell into disrepair" logically follows the statement that only the western third remained in use, so it belongs at Point D.'),
+NK(31,'A','Sentence Structure — Wordiness & Redundancy','Field-test question — not counted toward your score, but worth reviewing: the original phrasing is clearest and avoids redundancy.'),
+NK(32,'G','Word Choice & Precision','"scuttling through dank undergrowth" is the most vivid, specific description of iguanas moving on the rain forest floor, pairing a precise verb with an evocative setting. Field-test question — not counted toward your score.'),
+NK(33,'C','Sentence Structure — Wordiness & Redundancy','"trees," is the cleanest option — "which are" (or "they are") is unnecessary since "hidden in the canopy" already modifies "trees" directly. Field-test question — not counted toward your score.'),
+NK(34,'J','Word Choice & Precision','"Rows of budding spikes lined its spine," gives the most precise, vivid picture of the pattern of spikes described. Field-test question — not counted toward your score.'),
+NK(35,'B','Sentence Structure — Wordiness & Redundancy','"tenderness with which the woman caressed her pet" keeps the sentence grammatically parallel with "and watched it peacefully rest," unlike the original\'s awkward construction. Field-test question — not counted toward your score.'),
+NK(36,'J','Punctuation — Commas','"large and bright from its scaly face" needs no internal commas — "large and bright" is a simple compound adjective pair, and "from its scaly face" directly modifies without requiring separation. Field-test question — not counted toward your score.'),
+NK(37,'A','Grammar — Modifiers','"delivering a verdict" correctly completes the simile as a participial phrase modifying "judge" ("a judge delivering a verdict"). Field-test question — not counted toward your score.'),
+NK(38,'F','Sentence Structure — Wordiness & Redundancy','"looking as content as a kitten" is direct and concise; the other options are needlessly wordy ways of saying the same thing. Field-test question — not counted toward your score.'),
+NK(39,'B','Organization & Sentence Placement','The new sentence explains why the iguana was at the vet (its first visit), which fits logically right after the narrator sets up that context in Paragraph 1, at Point B. Field-test question — not counted toward your score.'),
+NK(40,'F','Overall Passage Purpose','The essay centers on the narrator noticing a surprising bond between a woman and her pet iguana while waiting at the vet — matching F exactly. Field-test question — not counted toward your score.'),
+K(41,'A','Punctuation — Appositives & Nonessential Info','"singer and music producer Sylvia Robinson," is correctly punctuated: no comma between the title and name, with commas framing the full appositive.'),
+K(42,'F','Sentence Structure — Wordiness & Redundancy','"everyone obeyed" is complete and concise on its own; the other choices needlessly restate the action already described.'),
+K(43,'C','Organization & Sentence Placement','Adding a sentence about later record labels here interrupts the paragraph\'s focused discussion of how "Rapper\'s Delight" was created — so it should not be added.'),
+K(44,'J','Sentence Structure — Wordiness & Redundancy','"Robinson had the rappers rhyme over an upbeat disco record" is the clearest, most direct, active-voice phrasing.'),
+K(45,'D','Punctuation — Commas','No comma is needed between just two items joined by "and" — "instincts and business savvy" is correct as is.'),
+K(46,'J','Grammar — Modifiers','"Hoping to capitalize on her success..." correctly opens as a participial phrase modifying "Robinson," who follows in the main clause.'),
+K(47,'B','Word Choice & Precision','"pressured" best conveys that Robinson had to actively convince the reluctant group, stronger than "helped" or "asked."'),
+K(48,'J','Transitions','"released, so" shows that the group\'s history of releasing more digestible singles is exactly why the rappers were hesitant to record this different, edgier track.'),
+K(49,'D','Transitions','"In the end," best signals that, despite earlier hesitancy, the track was ultimately recorded and became a hit.'),
+K(50,'F','Grammar — Pronouns','"Its socially conscious rhymes" uses the correct possessive pronoun "its" (no apostrophe) to refer to the track.')
+];
+
+const T1_MATH = [
+K(1,'D','Probability & Statistics','Mean of 5 scores is 72, so the sum is 5×72=360. The known scores sum to 100+60+80+30=270, so x=360−270=90.'),
+K(2,'J','Probability & Statistics','Adding every region of the Venn diagram outside circle C (the "sheep only," "sheep+pigs," and "pigs only" regions): 12+2+5=19 farms do not raise cows.'),
+K(3,'B','Probability & Statistics','Red (80) is far under the expected 125 (25% of 500), while blue (165) is far over — the fix is to shrink the over-represented blue section and grow the under-represented red section.'),
+K(4,'F','Geometry — Angles & Triangles','Since ∠A ≅ ∠C, and all three angles sum to 180°, ∠A + ∠C = 180° − 143.6° = 36.4°, so each equals 36.4° ÷ 2 = 18.2°.'),
+K(5,'C','Algebra — Expressions & Equations','Factoring x² − x − 30 requires two numbers that multiply to −30 and add to −1: −6 and 5, giving (x − 6)(x + 5).'),
+K(6,'J','Matrices & Vectors','Multiplying every entry of the matrix by the scalar 5 gives [[5×(−4), 5×2],[5×0, 5×(−5)]] = [[−20, 10],[0, −25]].'),
+NK(7,'B','Number Sense & Patterns','Since every member gets the same whole number of tickets and vouchers, the group size must divide evenly into both 30 and 75; only 15 does that among the choices (30÷15=2 tickets, 75÷15=5 vouchers each). Field-test question — not counted toward your score.'),
+K(8,'H','Exponents, Radicals & Logarithms','108 × 35 = 3,780, and √3,780 = √(36 × 105) = 6√105.'),
+K(9,'D','Algebra — Expressions & Equations','Adding 1 to both sides of 6y = 5x − 1 gives 6y + 1 = 5x, then dividing by 5 gives x = (6y + 1)/5.'),
+K(10,'H','Algebra — Word Problems','30 mph = 30 × 5,280 ft ÷ 3,600 s = 158,400 ÷ 3,600 = 44 ft/s.'),
+K(11,'B','Functions — Evaluating & Transformations','Plugging t = 3 into h(t) = −4.9t² + 30t + 55 gives −4.9(9) + 90 + 55 = −44.1 + 145 = 100.9 meters.'),
+K(12,'J','Probability & Statistics','There are 10 prime numbers between 1 and 30 (2, 3, 5, 7, 11, 13, 17, 19, 23, 29), so the probability is 10/30.'),
+K(13,'A','Trigonometry','Since tan α = sin α / cos α, cos α = sin α / tan α = (5/13) ÷ (5/12) = (5/13) × (12/5) = 12/13.'),
+K(14,'J','Algebra — Expressions & Equations','Multiplying the first equation by 2 gives 4x − 2y = 14; adding this to the second equation, −4x + 2y = 2, gives 0 = 16, a contradiction — the system has no solution, so there is no such value for y.'),
+K(15,'A','Algebra — Expressions & Equations','Expanding (y + 7)³ using the binomial pattern gives y³ + 3(y²)(7) + 3(y)(7²) + 7³ = y³ + 21y² + 147y + 343.'),
+NK(16,'G','Algebra — Word Problems','The ratio 5:3:2 has 10 total parts; 180 ÷ 10 = 18 per part, so the smallest integer (2 parts) is 2 × 18 = 36. Field-test question — not counted toward your score.'),
+K(17,'A','Algebra — Expressions & Equations','Distributing the subtraction: (x² − y²) − 6x² − 4xy + y² = x² − 6x² − y² + y² − 4xy = −5x² − 4xy.'),
+K(18,'J','Complex Numbers','√9 = 3 and √−16 = √16 × √−1 = 4i, so √9 + √−16 = 3 + 4i.'),
+K(19,'B','Sequences & Series','The common difference is 21 − 7 = 14, so t25 = t1 + 24d = 7 + 24(14) = 7 + 336 = 343.'),
+K(20,'H','Geometry — Angles & Triangles','Similar right triangles formed by the objects and their shadows give flagpole/9.0 = 4.0/2.4, so flagpole = 4.0 × 9.0 ÷ 2.4 = 15.0 feet.'),
+K(21,'D','Geometry — Right Triangles & Pythagorean Theorem','Triangle DEC is a right triangle with hypotenuse CE = 25 and leg DE = 7, so DC = √(25² − 7²) = √(625 − 49) = √576 = 24. Since ABCD is a rectangle, BC = DC = 24.'),
+K(22,'G','Algebra — Word Problems','5 gallons = 5 × 4 quarts × 4 cups = 80 cups of water. At a 3:40 ratio of concentrate to water, concentrate = (3/40) × 80 = 6 cups.'),
+K(23,'C','Exponents, Radicals & Logarithms','f(5) = 7e^15 + 1 ≈ 7(3,269,017) + 1 ≈ 22,883,000, which is closest in magnitude to 2 × 10^7.'),
+K(24,'G','Trigonometry','Converting degrees to radians: 40° × (π/180°) = 40π/180 = 2π/9.'),
+K(25,'A','Functions — Evaluating & Transformations','y = f(x) − 4 subtracts 4 from every output of f, which shifts the entire graph downward 4 coordinate units.'),
+K(26,'G','Algebra — Expressions & Equations','Solving (1/2)ab² + c = d for b: (1/2)ab² = d − c, so b² = 2(d − c)/a, and b = √(2(d − c)/a).'),
+K(27,'B','Probability & Statistics','Looking at the "Truck" row of the table, 31 of the 479 trucks are black, so the probability is 31/479.'),
+K(28,'F','Geometry — Area & Perimeter','A regular hexagon\'s side length equals the radius of its circumscribed circle; with a diameter of 18 in, the radius (and side length) is 9 in, so the perimeter is 6 × 9 = 54 in.'),
+NK(29,'C','Sequences & Series','The yearly raise is (38,080 − 34,000)/3 = 1,360. The total over 4 years is the sum of an arithmetic sequence: 4/2 × (2×34,000 + 3×1,360) = 2 × (68,000 + 4,080) = $144,160. Field-test question — not counted toward your score.'),
+K(30,'J','Geometry — Coordinate Geometry','Points 5 units from the origin satisfy x² + y² = 25; points 2 units from y = 0 have y = ±2. Substituting gives x² = 21, so x = ±√21 — that\'s 4 distinct points total (two x-values for each of two y-values).'),
+K(31,'C','Geometry — Angles & Triangles','In any triangle, the longest side is opposite the largest angle. Since ∠A < ∠B < ∠C, the sides opposite them follow the same order: BC (opposite A) < AC (opposite B) < AB (opposite C).'),
+K(32,'J','Algebra — Word Problems','Apple (1/4) and pecan (1/2) together make up 3/4 of the pies sold, leaving 1/4 of the total for coconut cream (24) and peach (8) combined — 32 pies is 1/4 of the total, so the total is 32 × 4 = 128.'),
+K(33,'C','Geometry — Angles & Triangles','A quadrilateral\'s angles sum to 360°: 2(3x + 5) + 2(x + 3) = 360 → 6x + 10 + 2x + 6 = 360 → 8x + 16 = 360 → 8x = 344 → x = 43.'),
+K(34,'G','Sequences & Series','Continuing the pattern an = an−1 + (n−1)²: a5 = 16 + 4² = 32, and a6 = 32 + 5² = 32 + 25 = 57.'),
+K(35,'C','Number Sense & Patterns','−65/6 ≈ −10.83 and 75/2 = 37.5, so the integers strictly between them run from −10 through 37, inclusive — that\'s 37 − (−10) + 1 = 48 integers.'),
+K(36,'J','Probability & Statistics','Mutually exclusive events A and B can never happen on the same trial, so the probability that both occur together, P(A and B), is always 0.'),
+K(37,'C','Algebra — Quadratics & Functions','Dividing p(x) by (x − 3) leaves x² + 4x + 4 = (x + 2)², so the zeros of p are x = 3 and the repeated root x = −2 — "all and only" the zeros are −2 and 3.'),
+K(38,'J','Probability & Statistics','With 18 days of data, the median is the average of the 9th and 10th values when sorted; the cumulative counts (2, 6, 9, 15, 18) put the 9th value at 4 miles and the 10th at 5 miles, so the median is (4+5)/2 = 4.5.'),
+K(39,'C','Probability & Statistics','Weighting each value by its frequency: (1×10 + 2×40 + 3×50)/100 = (10 + 80 + 150)/100 = 240/100 = 2.4.'),
+NK(40,'J','Exponents, Radicals & Logarithms','A 4th root (an even-indexed root) is only real-valued when its radicand is zero or positive, so for y to be a real number, x must be a nonnegative real number. Field-test question — not counted toward your score.'),
+K(41,'D','Algebra — Inequalities','To maximize (m/n)(1/p), maximize the numerator and minimize both denominators: m=4, n=4, p=8, giving (4/4)(1/8) = 1/8.'),
+K(42,'F','Probability & Statistics','Dataset F (0, 0, 10, 10) has every value the maximum possible distance (5) from the mean of 5, giving it the largest spread and therefore the largest standard deviation of the four options.'),
+K(43,'C','Geometry — Volume & Surface Area','The gravel\'s volume equals the volume of the cylindrical layer of water it displaced: V = πr²h = π(9)²(2) = 162π cubic inches.'),
+K(44,'J','Functions — Evaluating & Transformations','Working from the inside out: h(2) = 1, so f(g(a)) must equal 2; f(1) = 2, so g(a) must equal 1; g(5) = 1, so a = 5.'),
+K(45,'A','Probability & Statistics','Since faceup is 3× as likely as facedown, P(facedown) = 1/4 and P(faceup) = 3/4. Expected value = (3/4)($1.00) + (1/4)($2.00) = $0.75 + $0.50 = $1.25.')
+];
+
+const T2_MATH = [
+K(1,'A','Probability & Statistics','Reading the Venn diagram, the region inside both the high jump and triple jump circles but outside the long jump circle is labeled 3.'),
+K(2,'J','Functions — Evaluating & Transformations','f(3) = 3² + 5 = 9 + 5 = 14, so f(3) + 1 = 15.'),
+K(3,'B','Algebra — Expressions & Equations','b + c = 40 + (−16) = 24. Since 24 = −4 × n, n = 24 ÷ (−4) = −6.'),
+K(4,'G','Number Sense & Patterns','24 minutes out of a 24-hour (1,440-minute) day is 24/1,440, which simplifies to 1/60.'),
+K(5,'C','Geometry — Angles & Triangles','The triangle\'s angles sum to 180°: 6x + 2x + x = 180 → 9x = 180 → x = 20.'),
+K(6,'J','Matrices & Vectors','Multiplying every entry of the matrix by 6 gives 6(−5) = −30, 6(3) = 18, 6(0) = 0, and 6(−4) = −24.'),
+K(7,'A','Geometry — Area & Perimeter','Since C is halfway between A and B (90° from each) and D is halfway between C and B, arc CD spans 45° — a central angle that is 45/360 = 12.5% of the full circle.'),
+NK(8,'G','Functions — Evaluating & Transformations','Plugging t = 3 into h(t) = −4.9t² + 30t + 55 gives −4.9(9) + 90 + 55 = −44.1 + 145 = 100.9 meters. Field-test question — not counted toward your score.'),
+K(9,'B','Algebra — Quadratics & Functions','Expanding (2x − 4)(2x − 3) gives 4x² − 6x − 8x + 12 = 4x² − 14x + 12, which matches f(x) exactly.'),
+K(10,'J','Algebra — Expressions & Equations','(6x + 3y) − (y − 2x) = 6x + 3y − y + 2x = 8x + 2y.'),
+K(11,'A','Algebra — Word Problems','Letting x = number of 1-bedroom apartments, 325x + 410(13 − x) = 4,905 → 325x + 5,330 − 410x = 4,905 → −85x = −425 → x = 5.'),
+K(12,'H','Probability & Statistics','195 of the 312 total respondents like hamburgers: 195/312 ≈ 0.625, or about 63%.'),
+K(13,'A','Algebra — Quadratics & Functions','For x² − 4x + n with roots 7 and −3, the sum of the roots equals 4 (matching −b/a) and the product equals n: 7 × (−3) = −21, so n = −21.'),
+K(14,'J','Geometry — Angles & Triangles','With corresponding sides in a 4:5 ratio, the larger hypotenuse is 20 × (5/4) = 25 inches.'),
+K(15,'B','Trigonometry','For f(x) = a·cos(bx + c), the amplitude is |a|; here a = 1/2, so the amplitude is 1/2.'),
+K(16,'G','Geometry — Coordinate Geometry','The radius is the distance from (3,−4) to (0,0): √(3² + 4²) = 5, so the circle\'s equation is (x − 3)² + (y + 4)² = 25.'),
+K(17,'C','Exponents, Radicals & Logarithms','√112 = 4√7, √63 = 3√7, and √175 = 5√7, so the sum is 4√7 + 3√7 + 5√7 = 12√7.'),
+NK(18,'G','Algebra — Word Problems','The ratio 5:3:2 has 10 total parts; 180 ÷ 10 = 18 per part, so the smallest integer (2 parts) is 2 × 18 = 36. Field-test question — not counted toward your score.'),
+K(19,'A','Probability & Statistics','After the first glove is worn, only 1 of the remaining 9 gloves matches it, so the probability of a matching pair is 1/9.'),
+K(20,'G','Number Sense & Patterns','A customer gets both prizes only on a customer number that\'s a multiple of both 24 and 60 — that is, a multiple of their LCM, 120. There are ⌊500/120⌋ = 4 such customers.'),
+K(21,'C','Probability & Statistics','Expected value = (3×10 + 5×100 + 2×70)/10 = (30 + 500 + 140)/10 = 670/10 = 67.'),
+K(22,'G','Sequences & Series','t1 = −10, t2 = 1, t3 = t1 + t2 = −9, t4 = t2 + t3 = −8, t5 = t3 + t4 = −9 + (−8) = −17.'),
+K(23,'B','Algebra — Expressions & Equations','Substituting x = −4y − 3 into 2x − 22 = 6y gives 2(−4y − 3) − 22 = 6y → −8y − 28 = 6y → −28 = 14y → y = −2.'),
+K(24,'J','Algebra — Quadratics & Functions','Testing g(x) = 2x² − 8 against every table value works: g(−2) = 0, g(0) = −8, g(1) = −6, g(2) = 0, g(3) = 10 — all match.'),
+K(25,'B','Geometry — Angles & Triangles','The two base angles of an isosceles triangle are equal and, together with the 40° vertex angle, sum to 180°: 2(base) + 40 = 180 → base = 70°.'),
+K(26,'H','Geometry — Angles & Triangles','An equilateral triangle inscribed in a circle divides the circle into 3 equal arcs, each measuring 360° ÷ 3 = 120°.'),
+K(27,'C','Geometry — Coordinate Geometry','The rectangle\'s width is |4 − (−2)| = 6 miles and its height is |7 − (−3)| = 10 miles, so the area is 6 × 10 = 60 square miles.'),
+NK(28,'F','Functions — Evaluating & Transformations','Subtracting 4 from every output of f(x) shifts the entire graph downward 4 coordinate units. Field-test question — not counted toward your score.'),
+K(29,'A','Trigonometry','tan 40° = opposite/adjacent = height/18, so the height of the tree is 18 tan 40°.'),
+K(30,'J','Exponents, Radicals & Logarithms','Each of the 6 segments spans 8/6 ≈ 1.33 units, placing A ≈ 1.33, B ≈ 2.67, C ≈ 4.00. Since √8 ≈ 2.83, it falls between B and C.'),
+K(31,'B','Probability & Statistics','Since flying the kite (Event B) can only happen on windy days, P(A and B) = P(B). Because he flies his kite on only some windy days and it isn\'t windy every day, P(B) must be strictly between 0 and 1 — 0.5 is the only value in that range among the choices.'),
+K(32,'J','Algebra — Expressions & Equations','Factoring gives −3x(x − 2)(x + 2) over x(x − 3)(x + 2); canceling common factors of x and (x + 2) leaves −3(x − 2)/(x − 3), which is equivalent to (6 − 3x)/(x − 3).'),
+K(33,'B','Algebra — Quadratics & Functions','Roots of 0, 2, and −5 correspond to factors x, (x − 2), and (x + 5), giving the equation x(x − 2)(x + 5) = 0.'),
+K(34,'G','Algebra — Expressions & Equations','Cross-multiplying (3x − y)/(x + y) = 5/8 gives 8(3x − y) = 5(x + y) → 24x − 8y = 5x + 5y → 19x = 13y → x/y = 13/19.'),
+K(35,'A','Geometry — Coordinate Geometry','Both equations simplify to slope −3/2 when solved for y (y = −3/2 x + 5/2 and y = −3/2 x + 7/4), so m1 = m2.'),
+K(36,'G','Functions — Evaluating & Transformations','Since −1 ≤ −1, g(−1) = |−1| + 7 = 8. Since 8 ≥ 0, f(8) = 1 − 8 = −7.'),
+K(37,'B','Algebra — Quadratics & Functions','Setting −2x² + 11x + 1 = 4x + 7 gives 2x² − 7x + 6 = 0, which factors/solves to x = 1.5 or x = 2. Only x = 1.5 gives a matching point: f(1.5) = 4(1.5) + 7 = 13, so (1½, 13).'),
+NK(38,'H','Probability & Statistics','Weighting each value by its frequency: (1×10 + 2×40 + 3×50)/100 = (10 + 80 + 150)/100 = 240/100 = 2.4. Field-test question — not counted toward your score.'),
+K(39,'D','Complex Numbers','(7 + 4i)² = 49 + 56i + 16i² = 49 + 56i − 16 = 33 + 56i.'),
+K(40,'F','Complex Numbers','If both x and y were rational, their product would always be rational — which contradicts the premise that the product is irrational, so this statement cannot be true.'),
+K(41,'A','Exponents, Radicals & Logarithms','3eˣ = 12 → eˣ = 4 → x = ln 4.'),
+K(42,'J','Geometry — Angles & Triangles','In this right isosceles triangle, angle C is one of the two 45° base angles, so by the Inscribed Angle Theorem, arc AB (which C\'s 45° angle subtends) has a central angle of 90° — a quarter of the circle. Arc length = (90/360) × 2π(10) = 5π cm.'),
+K(43,'A','Algebra — Word Problems','Speed to work = d/x; speed home = d/y = 2(d/x), so 1/y = 2/x, which gives y = x/2.'),
+K(44,'F','Conic Sections','The hyperbolas\' vertices are at (±3, 0) and (0, ±6). An ellipse passing through all four points has semi-axes 3 and 6, giving x²/9 + y²/36 = 1.'),
+K(45,'C','Functions — Evaluating & Transformations','Setting y = ∛(2x − 1) and solving for x: y³ = 2x − 1 → x = (y³ + 1)/2, so f⁻¹(x) = (x³ + 1)/2.')
+];
+
+const T3_MATH = [
+K(1,'C','Functions — Evaluating & Transformations','f(3,2) = 3(3)² − 4(2) = 27 − 8 = 19. Calculator tip: just punch the substituted expression straight into your calculator to avoid an arithmetic slip.'),
+K(2,'G','Geometry — Angles & Triangles','The exterior angle ACD equals the sum of the two remote interior angles: 35° + 95° = 130°.'),
+K(3,'D','Exponents, Radicals & Logarithms','−36x⁴y³ ÷ 4xy = −9x³y², dividing coefficients and subtracting exponents on matching bases.'),
+K(4,'H','Algebra — Word Problems','7,000 points = 70 × $0.75 = $52.50, plus the $20 flat fee = $72.50.'),
+K(5,'D','Algebra — Expressions & Equations','4(−5)² − 11(−5) = 4(25) + 55 = 100 + 55 = 155.'),
+K(6,'G','Algebra — Word Problems','Regular pay: 40 × $11 = $440. Overtime: 10 hrs × $16.50 = $165. Total: $440 + $165 = $605.'),
+NK(7,'D','Probability & Statistics','After a junior is picked, 11 students remain (4 seniors, 7 juniors), so P(senior) = 4/11. Field-test question — not counted toward your score.'),
+K(8,'H','Algebra — Word Problems','6 days × $35 = $210, plus 350 miles × $0.425 = $148.75. Total = $358.75.'),
+K(9,'C','Geometry — Coordinate Geometry','Slope = (3 − 4) / (1 − (−6)) = −1/7. Calculator tip: plot both points in Desmos (or on a graphing calculator) and read the slope directly, or type the slope formula into Desmos\'s expression list to compute it exactly.'),
+K(10,'G','Probability & Statistics','10 of the 36 customers ordered regular coffee without milk, so P = 10/36 = 5/18.'),
+K(11,'D','Algebra — Inequalities','3x − 5 < 2x + 1 → x < 6.'),
+K(12,'G','Algebra — Expressions & Equations','4(x+2) + 3(2x−1) = 4x + 8 + 6x − 3 = 10x + 5 = 5(2x + 1).'),
+K(13,'B','Number Sense & Patterns','4% of 1.36 × 10⁴ = 0.04 × 13,600 = 544.'),
+K(14,'F','Functions — Evaluating & Transformations','Shifting left 3 moves every point 3 units left: (3,27) → (0,27). Calculator tip: graph y = x³ and y = (x+3)³ together in Desmos — you can see the point (3,27) map to (0,27) directly on screen.'),
+K(15,'B','Geometry — Coordinate Geometry','Midpoint = ((−6+2)/2, (9+5)/2) = (−2, 7). Calculator tip: plotting both endpoints in Desmos and eyeballing the midpoint is a fast way to sanity-check your answer before moving on.'),
+K(16,'J','Algebra — Expressions & Equations','x(x+2)/(x+2) = x for x ≠ −2, so x = 2 satisfies the equation.'),
+NK(17,'B','Geometry — Area & Perimeter','The full 13×9 rectangle (117) minus the 7×6 notch cut from the corner (42) gives 117 − 42 = 75. Field-test question — not counted toward your score.'),
+K(18,'H','Geometry — Angles & Triangles','Since ∠AEB = 145° contains ∠BED = 90°, the remaining angle is 145° − 90° = 55°.'),
+K(19,'B','Functions — Evaluating & Transformations','−14 = −7 − 7, so the graph shifted down 7 units. Calculator tip: graph both y = 5sin(x) − 7 and y = 5sin(x) − 14 in Desmos (in degree or radian mode, it won\'t matter for a vertical shift) to see the shift directly.'),
+K(20,'H','Exponents, Radicals & Logarithms','9^(1/2) = 3 and 16^(1/2) = 4, so (3+4)² = 7² = 49. Calculator tip: fractional exponents can be typed directly into a calculator (9^(1/2)) if you\'d rather not convert to radical form by hand.'),
+K(21,'A','Trigonometry','The missing leg is √(13² − 12²) = 5, so sin θ = opposite/hypotenuse = 5/13. Calculator tip: no angle mode needed here since you\'re computing a ratio of sides directly — but for any question asking you to evaluate sin/cos/tan of an actual angle, double check your calculator is in the right degree/radian mode first.'),
+K(22,'H','Exponents, Radicals & Logarithms','(4.25×10^(2c+4))(6×10⁷) = 25.5×10^(2c+11) = 255 = 2.55×10², so 2c+11 = 1, giving c = −5.'),
+K(23,'D','Algebra — Inequalities','m ≤ m + 1 is true for every real number, including all positive integers.'),
+K(24,'H','Geometry — Coordinate Geometry','The legs are 40 and 30, so the hypotenuse is √(40²+30²) = √2500 = 50. Calculator tip: plotting the three vertices in Desmos and using its distance-formula-in-the-expression-list trick can confirm the hypotenuse length numerically.'),
+K(25,'B','Algebra — Quadratics & Functions','In vertex form y = a(x−h)² + k, the vertex of y = 30(x+17)² − 42 is (−17, −42). Calculator tip: graphing this in Desmos and using the point-click feature (or the \'vertex\' point that appears automatically for a parabola) confirms the vertex instantly — a great way to catch the easy-to-miss sign flip on h.'),
+K(26,'H','Geometry — Area & Perimeter','The square\'s area is 15² = 225; a rectangle with width 10 and the same area has length 225/10 = 22.5.'),
+K(27,'C','Exponents, Radicals & Logarithms','100 = 10·2^(h/5) → 10 = 2^(h/5) → h/5 = log₂(10) → h = 5log₂(10). Calculator tip: type log₂(10) directly into Desmos or a graphing calculator with log-base support to get a decimal value, then compare it to 5× that value against the answer choices if you want a numeric double-check.'),
+NK(28,'J','Algebra — Expressions & Equations','Factor both: (x−3)(x+2) / [(x−3)(x+3)] = (x+2)/(x+3) for x > 3. Field-test question — not counted toward your score.'),
+K(29,'A','Number Sense & Patterns','Following order of operations: 1/3 · 1/4 = 1/12, ÷1/5 = 5/12; then 1/2 + 5/12 = 11/12, so x+y = 11+12 = 23.'),
+K(30,'G','Number Sense & Patterns','The repeating block "3178" has 4 digits; (358−1) mod 4 = 1, landing on the block\'s 2nd digit, which is "1."'),
+K(31,'C','Probability & Statistics','Average discount % = (3·10 + 2·30 + 1·60)/6 = 150/6 = 25%; 25% of $60 = $15.'),
+K(32,'H','Algebra — Word Problems','Anela\'s trip: 375/75 + 0.5 = 5.5 hrs. Jacob\'s trip: 2 + 1 + (420/70) = 9 hrs. Jacob must leave 9 − 5.5 = 3.5 hrs earlier.'),
+K(33,'D','Algebra — Expressions & Equations','(3x+5)/(2x) − (7x−3)/(2x) = (−4x+8)/(2x), which simplifies to (−2x+4)/x.'),
+K(34,'F','Geometry — Area & Perimeter','Area = 90 × 30 = 2,700 sq ft; since 1 sq yd = 9 sq ft, 2,700/9 = 300 sq yd.'),
+K(35,'B','Probability & Statistics','15 lattice points lie strictly inside the rectangle; 7 of them have an odd x + y sum, giving P = 7/15.'),
+K(36,'F','Algebra — Quadratics & Functions','a₆ = a₃ + 3d → 1/4 = 5/2 + 3d → d = −3/4; a₇ = a₆ + d = 1/4 − 3/4 = −1/2.'),
+K(37,'A','Probability & Statistics','Odds in favor = P(event)/P(not event) = (1/9)/(8/9) = 1/8.'),
+K(38,'G','Algebra — Word Problems','Total salt = 120(0.05) + 80(0.15) = 6 + 12 = 18; percent = 18/200 = 9%.'),
+NK(39,'A','Trigonometry','The bottom rises 10 − 3 = 7 ft over a 50 ft run, so the angle is tan⁻¹(7/50). Field-test question — not counted toward your score.'),
+K(40,'F','Algebra — Quadratics & Functions','The center is (2,2), with a = 1; plugging in the origin gives b² = 4/3, matching (x−2)²/1 − 3(y−2)²/4 = 1. Calculator tip: type each answer choice into Desmos and check which one actually graphs through the vertices (1,2) and (3,2) and passes through the origin — a fast way to confirm the algebra.'),
+K(41,'D','Trigonometry','The interior angle between the two legs is 180° − 25° = 155°, so the Law of Cosines gives √(700² + 250² − 2(700)(250)cos 155°). Calculator tip: make sure your calculator is in degree mode before evaluating cos(155°) — this is the single most common error on Law of Cosines questions.'),
+K(42,'H','Probability & Statistics','P(adjacent) in a circle of 6 = 2×4!/5! = 2/5, so P(not adjacent) = 1 − 2/5 = 3/5. Calculator tip: use the factorial button (often \'!\') to compute 4! and 5! quickly instead of multiplying them out by hand.'),
+K(43,'B','Number Sense & Patterns','Ones digits of powers of 2 cycle every 4 (2,4,8,6...); since 2⁸⁸ ends in 6, 2⁹⁰ (two steps later in the cycle) ends in 4.'),
+K(44,'F','Geometry — Coordinate Geometry','R and T share the same y-coordinate d, giving base (c−a) and height (e−d), so area = (1/2)(c−a)(e−d).'),
+K(45,'A','Complex Numbers','x = 1/(2+3i); multiplying by the conjugate gives (2−3i)/13 = 2/13 − 3/13 i. Calculator tip: some graphing calculators and Desmos support complex-number arithmetic directly — entering (2+3i) and dividing 1 by it can verify this result numerically.')
+];
+
+const T1_READ = [
+NK(1,'D','Narrative Point of View & Perspective','The narrator refers to Andrea in the third person throughout and shares only her private thoughts and feelings, not those of other characters — a third-person narrator not present in the action, focused on one character. Field-test question — not counted toward your score.'),
+NK(2,'H','Main Idea & Author\'s Purpose','The passage centers on how the bowl is perceived as perfect and the effect that perception has on real-estate clients, buyers, and Andrea herself. Field-test question — not counted toward your score.'),
+NK(3,'A','Inference & Logical Reasoning','The passage notes people who liked country furniture and people who liked opulence both loved the bowl equally — its appeal crosses different tastes, making it universally useful for staging any type of home. Field-test question — not counted toward your score.'),
+NK(4,'J','Inference & Logical Reasoning','Andrea claims she "had purchased a bowl and set it on the chest for safekeeping" — a fabricated cover story to hide that she deliberately staged the bowl, making her statements lies. Field-test question — not counted toward your score.'),
+NK(5,'C','Inference & Logical Reasoning','The passage states buyers "must be familiar with" common tricks like fireplace fires and flowers, implying the bowl trick is different and less familiar to them, which is exactly why it doesn\'t register as staging. Field-test question — not counted toward your score.'),
+NK(6,'G','Detail & Evidence','The passage states "something about the colors and their random placement suggested motion," directly describing the surface as seeming to move. Field-test question — not counted toward your score.'),
+NK(7,'A','Structure & Function','The fifth paragraph describes a woman who called back specifically to ask about the bowl rather than the house, showing the bowl sometimes draws more interest than the property itself. Field-test question — not counted toward your score.'),
+NK(8,'F','Detail & Evidence','The passage directly compares the bowl\'s admiration to "a mutt who has no reason to suspect he might be funny." Field-test question — not counted toward your score.'),
+NK(9,'A','Inference & Logical Reasoning','The passage suggests buyers falter because "they were in the house for a serious reason, not to notice some object" — they feel it\'s inappropriate to focus on décor while house-hunting. Field-test question — not counted toward your score.'),
+K(10,'J','Main Idea & Author\'s Purpose','The passage traces a particular flower variation (the broken tulip), explaining what caused it and how it was perceived by growers across different eras — matching the described overall purpose.'),
+K(11,'B','Structure & Function','The second paragraph argues that today\'s Rembrandt tulips "look clumsy by comparison" to the finely patterned originals — meaning the modern versions are less visually appealing than their 17th-century predecessors.'),
+K(12,'H','Inference & Logical Reasoning','Growers tried specific growing techniques — sprinkling paint powders, using pigeon droppings or plaster dust — believing these methods, not disease or weather, produced the color breaks.'),
+K(13,'B','Structure & Function','Lines 57–64 explain that a tulip\'s color comes from two pigments (a base color plus anthocyanin) and that the virus suppresses the anthocyanin — directly explaining how the color variation of a broken tulip occurs.'),
+K(14,'J','Structure & Function','Unlike the rest of the passage, which reports historical and scientific facts, the sixth paragraph shifts to the author\'s own reflection ("I can\'t help thinking...") — a personal meditation.'),
+K(15,'C','Detail & Evidence','The passage states that because broken bulbs produced fewer, smaller offsets, this scarcity "drove their prices still higher."'),
+K(16,'J','Detail & Evidence','The passage compares the petals of the original broken tulips (as shown in Rembrandt\'s actual paintings) to being "as fine and intricate as marbleized papers."'),
+K(17,'C','Detail & Evidence','The passage explains scientists eventually discovered the virus was spread by Myzus persicae, the peach potato aphid, and notes peach trees were common in 17th-century gardens — directly explaining how the aphids could carry the virus between tulips.'),
+K(18,'F','Vocabulary in Context','"Abandon" here refers to the flower\'s "touch of abandon" — an unrestrained, uninhibited quality the virus\'s wayward color gave the otherwise formal tulip.'),
+K(19,'B','Detail & Evidence','Passage A states that b-boying and graffiti are "hip-hop culture," a phrase that "suggests something that is lived rather than bought and sold" — meaning these forms lack a marketable product, which keeps them out of mass media.'),
+K(20,'H','Vocabulary in Context','"Sensibilities" here refers to the different underlying perspectives or outlooks of hip-hop culture and mainstream pop music, not literal emotions.'),
+K(21,'D','Inference & Logical Reasoning','Passage A notes that even rebellious hip-hop lyrics "almost never reject" the 16-bar verse structure "derived from Tin Pan Alley pop music" — showing Tin Pan Alley pop has influenced rap artists\' song structure.'),
+K(22,'H','Detail & Evidence','The author of Passage B highlights that the entire side of the record was "one long song," almost fifteen minutes — its unusual length is what set "Rapper\'s Delight" apart from other songs he knew.'),
+K(23,'A','Structure & Function','The third paragraph describes the author recognizing the familiar bassline of "Good Times" underneath completely new, unfamiliar rapped lyrics — he\'s struck by this blend of the established and the new.'),
+K(24,'H','Inference & Logical Reasoning','The author says "nobody ever has to tell me what rap is" from that moment on, and frames the memory vividly ("Like it\'s yesterday") as changing his life and pop culture, indicating a transformative experience.'),
+K(25,'D','Comparing Passages','Passage B is written as a first-person memoir centered on Stoute\'s own childhood memory, while Passage A takes a more academic, historical approach — so Passage B focuses more on personal experience.'),
+K(26,'F','Comparing Passages','Only Passage B tells a specific narrative about hearing one particular song ("Rapper\'s Delight") for the first time; Passage A stays at a general, historical level.'),
+K(27,'B','Comparing Passages','Both authors treat early rap/hip-hop as something that mattered — Passage A discusses its cultural significance and Passage B describes it as life-changing — supporting the idea that it was a significant development in American popular culture.'),
+K(28,'J','Inference & Logical Reasoning','The near-identical immune-system molecules across species — which should have accumulated far more differences if crocodilians split apart as long ago as the living fossil theory claimed — does not support the living fossil theory.'),
+K(29,'D','Structure & Function','The third paragraph explains that Oaks found DNA differences among "Nile crocodiles" large enough to suggest two separate species — a finding inconsistent with a single, unchanging "living fossil" lineage.'),
+K(30,'F','Structure & Function','The fifth paragraph focuses on describing the DNA analysis (123 African crocodiles plus 57 museum samples) that confirmed Crocodylus niloticus and Crocodylus suchus are genuinely distinct species.'),
+K(31,'A','Detail & Evidence','The passage states molecular analysis found immune system molecules "remarkably similar in structure and behavior" across living crocodilian species.'),
+K(32,'G','Structure & Function','Describing how Klemens and his companions could swim beside the crocodiles "without concern" establishes just how tame and docile these desert-oasis crocodiles were.'),
+K(33,'C','Detail & Evidence','After receiving the tissue sample, Hekkala "sequenced its genome" to compare it with other Nile crocodile DNA.'),
+K(34,'J','Detail & Evidence','The passage states the different chromosome numbers made scientists "very confident that there were actually two different populations and they were not mixing their DNA."'),
+K(35,'B','Detail & Evidence','The passage states the two species "had diverged between 3 and 6 million years ago."'),
+K(36,'H','Vocabulary in Context','"Redraw the map" is used figuratively — the scientists didn\'t literally alter a geographic map, but revised the scientific narrative of how and when crocodilians evolved.')
+];
+
+const T2_READ = [
+K(1,'A','Structure & Function','The anecdote about the newspapers flying out of the newsstand and up the Court-Montague Building illustrates just how powerful the Brooklyn wind can be, in a playful, celebratory way rather than a fearful one.'),
+K(2,'G','Characterization & Tone','The narrator walks his daughter through the vortex on the way to school and hopes his son now notices the wind "on his own," suggesting he hopes his children will come to share his fascination with it.'),
+K(3,'B','Detail & Evidence','The passage states the London plane tree\'s branches are "notable among Brooklyn trees for their lack of plastic shopping bags," since "the wind rips the bags away."'),
+K(4,'F','Structure & Function','Passage B\'s narrator explains that the metal wheels of horse-drawn vehicles wore the streets down harder than modern rubber tires, which is why some manhole covers were rubbed smooth.'),
+K(5,'C','Detail & Evidence','Learning about the manhole covers and old paving gave the narrator "a new understanding of a previous era," letting her "fathom that Brooklyn had been something different once too" — a fuller sense of the city across different eras.'),
+K(6,'H','Comparing Passages','Both narrators reflect on their relationship to Brooklyn through experiences shared with family — Sullivan with his children and the wind, Gaffney with her parents and manhole covers.'),
+K(7,'D','Comparing Passages','Both essays combine an appreciative, almost reverent fascination with everyday Brooklyn phenomena (wind, manhole covers) with a nostalgic look back at childhood and family.'),
+K(8,'F','Comparing Passages','Passage B\'s idea that her parents wanted their children "discovering beauty in the pedestrian, complexity in the mundane" directly echoes Passage A\'s theme of finding wonder in an everyday urban phenomenon like wind.'),
+K(9,'A','Comparing Passages','Both the reference to Cranberry Street and the reference to Belgian-block-paved streets ground each essay in specific historical details that deepen the reader\'s understanding of Brooklyn\'s past.'),
+K(10,'G','Structure & Function','The third paragraph shifts from cataloging the drawbacks of the standard lawn (cost, pesticide use, wasted gas) to describing the more environmentally friendly "Freedom Lawn" alternative.'),
+K(11,'C','Detail & Evidence','Olmsted himself is quoted as praising lawns for giving neighborhoods "a sense of ampleness, greenness, and community" — directly endorsing the community-building value of lawns.'),
+K(12,'H','Detail & Evidence','The author notes that no bird, mammal, reptile, or amphibian "carries out its other life functions" in a modern lawn besides foraging, supporting the claim that lawns constrain bird diversity.'),
+K(13,'A','Detail & Evidence','The passage states a Freedom Lawn\'s diversified plant mix is "pollinated and grazed by native, beneficial insects," directly linking diversification to drawing in those insects.'),
+K(14,'J','Inference & Logical Reasoning','The passage notes that "the pressure to conform is often more immediate" than corporate pressure, since neighbors who keep shaggy lawns are seen as "negligent of their civic duty" by those living nearby.'),
+K(15,'A','Main Idea & Author\'s Purpose','The paragraph frames choosing a Freedom Lawn as a way of "bucking a multinational industry" and defying neighborly social pressure — casting the choice as a bold political and social act.'),
+K(16,'H','Structure & Function','Pollan\'s vivid description of the "scar on the face of suburbia" where a mowed lawn meets a shaggy one gently mocks how seriously suburban culture treats lawn conformity.'),
+K(17,'B','Inference & Logical Reasoning','If a trimmed lawn was historically a British status symbol proving a homeowner didn\'t need to farm their land, that directly supports the claim that America\'s lawn obsession traces back to its British colonial roots.'),
+K(18,'J','Detail & Evidence','A Freedom Lawn is described as bordered by shrubs, shaded by trees, and free of fertilizers and pesticides — matching "bordered by shrubs, unfertilized, shaded by trees."'),
+NK(19,'B','Structure & Function','The opening paragraph illustrates the strength and versatility of spider silk by describing how one specific spider, the Madagascan bark spider, uses different silks to build a web across a river. Field-test question — not counted toward your score.'),
+NK(20,'J','Detail & Evidence','The passage states the bark spider "stretches the bridgeline to establish tension" after the wind carries it across the river. Field-test question — not counted toward your score.'),
+NK(21,'B','Inference & Logical Reasoning','The claim about bridging silk\'s toughness is presented as settled scientific fact, and the passage goes on to substantiate spider silk\'s remarkable properties by describing the range and versatility of silks other spiders produce. Field-test question — not counted toward your score.'),
+NK(22,'G','Detail & Evidence','The passage states individual spiders "can make as many as six different kinds of silk proteins (and two glue proteins)." Field-test question — not counted toward your score.'),
+NK(23,'A','Vocabulary in Context','Calling the Spider-Man scenario "not too far of a stretch from reality" plays humorously on both meanings of "stretch" — the elastic quality of silk and the sense of exaggeration. Field-test question — not counted toward your score.'),
+NK(24,'F','Data & Graph Interpretation','The table shows high-tensile steel fiber has a toughness of only 6 MJ/m³, far below the bark spider MA silk\'s 354 MJ/m³ — meaning steel requires much less energy to break. Field-test question — not counted toward your score.'),
+NK(25,'B','Data & Graph Interpretation','The table shows the bark spider\'s silk has a toughness of 354 MJ/m³, dramatically higher than high-tensile steel fiber\'s 6 MJ/m³ — strongly supporting the passage\'s claim. Field-test question — not counted toward your score.'),
+NK(26,'F','Data & Graph Interpretation','Silver garden spider flag silk (465% elasticity) and high-tensile steel fiber (0.8% elasticity) have the largest gap of any pair listed in the table. Field-test question — not counted toward your score.'),
+NK(27,'C','Data & Graph Interpretation','Domestic silkworm silk has greater strength than silver garden spider flag silk (0.6 GPa vs. 0.095 GPa) but slightly less toughness (70 MJ/m³ vs. 75 MJ/m³). Field-test question — not counted toward your score.'),
+K(28,'J','Inference & Logical Reasoning','The author notes she "instinctively sensed that little progress would be made" unless Native filmmakers had real decision-making power, suggesting she viewed the executives\' assurance as sincere-sounding but ultimately empty.'),
+K(29,'B','Detail & Evidence','The author explicitly proposed that Sundance hire a Native American staff member to "be at the table where decisions were made" — a decision-making voice within the institute itself.'),
+K(30,'H','Main Idea & Author\'s Purpose','Hearne\'s excerpt frames Smoke Signals as a landmark "first" while still acknowledging "the long history of Native filmmaking that came before it" — a film that was revolutionary within an already-existing tradition.'),
+K(31,'D','Inference & Logical Reasoning','The author calls Hearne\'s work an "extensive review" with "close readings" and says she "endorses" Hearne\'s effort, indicating she views the analysis as both thorough and insightful.'),
+K(32,'F','Detail & Evidence','The passage states the executives wanted to discuss ways "to enhance and improve the production of Native-made films to make them competitive with any film in the program."'),
+K(33,'D','Vocabulary in Context','Describing the conversation as "wavering" between funding, training, and distribution support shows that the discussion drifted between topics without settling on one — it lacked focus.'),
+K(34,'F','Vocabulary in Context','"The power held by the Sundance Festival" refers to the influence the festival wields or exercises over which films succeed, not power that is physically grasped.'),
+K(35,'C','Inference & Logical Reasoning','The author describes personally proposing that the institute hire a Native American staff member, and the passage states Heather Rae was hired in that exact capacity shortly after.'),
+K(36,'G','Structure & Function','The final paragraph notes that "the direction of Native American filmmaking has led to measurable success and growth internationally," summarizing the field\'s progress since Smoke Signals.')
+];
+
+const T3_READ = [
+K(1,'C','Structure & Function','Paragraph 3 (lines 33–46) turns from Murali\'s private impressions of Vani (paragraph 2) to the story of their courtship and how others reacted to it.'),
+K(2,'F','Characterization & Tone','The details in paragraph 2 — her closed-mouth smile, her reserve, her "inability to say anything truly personal in public" — paint her as reserved but self-assured.'),
+K(3,'B','Detail & Evidence','Of the events listed, a friend suggesting Murali drive Vani home happened earliest, setting their courtship in motion before the other events described.'),
+K(4,'H','Structure & Function','These generic pleasantries ("How are you? That\'s a beautiful sari...") represent the kind of comments Vani typically makes in public, contrasted with the private self Murali senses beneath them.'),
+K(5,'A','Detail & Evidence','The passage notes Vani "liked her food steaming and spicy," aligning with the shared appreciation for spicy food.'),
+K(6,'G','Inference & Logical Reasoning','Both refusing to admit responsibility suggests neither one wants to claim (or deny) initiating the connection — they both stay quiet about who acted first.'),
+K(7,'B','Detail & Evidence','The passage notes it "was not his way" and that the house wasn\'t hers to offer hospitality in, implying she didn\'t want to invite him into a home that wasn\'t her own.'),
+K(8,'J','Characterization & Tone','The list of qualities — "Proper," a good cook, gracious — reflects how the Sri Lankan elders of New York City judged and discussed her.'),
+K(9,'B','Vocabulary in Context','"Observe" here means to follow or comply with — as in observing social formalities, not literally watching them.'),
+NK(10,'G','Main Idea & Author\'s Purpose','Passage A opens by showing how recently widespread nighttime light became common — a phenomenon of the last two centuries. Field-test question — not counted toward your score.'),
+NK(11,'A','Structure & Function','Paragraph 3 contrasts the hazy, orange-tinted sky over modern cities with the bright stars and planets that still exist just above that haze. Field-test question — not counted toward your score.'),
+NK(12,'G','Inference & Logical Reasoning','Animals "captured" by artificial light — like moths and seabirds circling searchlights or gas flares — are being irresistibly drawn to it. Field-test question — not counted toward your score.'),
+NK(13,'B','Comparing Passages','Where Joseph simply calls the painting beautiful, Bogard (Passage B) is drawn in by the story the painting tells about a small, dark town under a vivid night sky. Field-test question — not counted toward your score.'),
+NK(14,'H','Comparing Passages','Van Gogh\'s 1888 letter describing a real, richly colored night sky shows his painting wasn\'t purely imagined — it drew on what he actually observed. Field-test question — not counted toward your score.'),
+NK(15,'B','Vocabulary in Context','"Remotely close to" means "anything like" — no sky today resembles the one Van Gogh described over Paris. Field-test question — not counted toward your score.'),
+NK(16,'J','Comparing Passages','Passage A surveys the broad problem of light pollution, while Passage B narrows in on the topic through the lens of one painting, The Starry Night. Field-test question — not counted toward your score.'),
+NK(17,'A','Comparing Passages','Both authors discuss how dark major cities used to be before electric lighting became widespread. Field-test question — not counted toward your score.'),
+NK(18,'F','Comparing Passages','Only Passage A discusses the documented effects of nighttime lighting on animal behavior, like birds and insects drawn to artificial light. Field-test question — not counted toward your score.'),
+K(19,'B','Main Idea & Author\'s Purpose','The passage opens with a childhood memory of the waterfall, then pivots to reflect on what that revisit reveals about memory and photography.'),
+K(20,'G','Main Idea & Author\'s Purpose','The author\'s central claim is that returning to a physical place evokes sharper, more reliable memories than conversations or photographs do.'),
+K(21,'D','Characterization & Tone','The loving, ritualistic language used to describe the waterfall visit ("I have performed this ritual") conveys a reverent tone.'),
+K(22,'G','Main Idea & Author\'s Purpose','Paragraph 2 argues that reminiscing with others often subtly reshapes — rather than simply preserves — our memories.'),
+K(23,'D','Inference & Logical Reasoning','The claim means a photo mainly records the moment of posing for the camera, rather than the genuine activity it appears to depict.'),
+K(24,'H','Inference & Logical Reasoning','Standing on the ledge "getting ready to jump" and preparing "for what I am about to do" strongly implies he jumps into the water next.'),
+K(25,'C','Detail & Evidence','The author notes that the moment of taking a photo is experienced as photography, not as the activity itself — time spent shooting is time not spent living the moment, meaning photos don\'t capture the passage of time.'),
+K(26,'F','Inference & Logical Reasoning','"Seemingly irrefutable factuality" points to how convincingly objective a photo looks, even though that impression can be misleading.'),
+K(27,'B','Vocabulary in Context','"Nature" here means the essential character or essence of photography as it relates to memory.'),
+K(28,'F','Structure & Function','Paragraphs 7–8 show that while solar-fuel technology has progressed, real barriers (bulky prototypes, cost) still stand between it and widespread use.'),
+K(29,'C','Main Idea & Author\'s Purpose','The 10-trillion-watt figure comes from chemist Nathan Lewis, as stated in the lectures he gives about global energy needs.'),
+K(30,'G','Inference & Logical Reasoning','The passage frames the "radical breakthrough" as what would make artificial leaves capable of the described functions — the breakthrough enables the capability, it hasn\'t happened yet.'),
+K(31,'A','Detail & Evidence','The passage notes commercial solar cells use expensive silicon crystals, and electrolyzers rely on costly platinum catalysts — both drive up cost.'),
+K(32,'F','Data & Graph Interpretation','Since the sun delivers more energy to Earth in one hour than humanity uses in an entire year, humankind\'s yearly use is the smaller amount by comparison.'),
+K(33,'C','Vocabulary in Context','"Pump out" means to produce, as in organisms engineered to produce biofuels.'),
+K(34,'G','Detail & Evidence','Lewis envisions leaves manufactured as thin, flexible films — cheap enough to be produced like newsprint or carpet.'),
+K(35,'D','Detail & Evidence','The passage explicitly names the artificial leaf\'s two key parts: a collector (captures sunlight) and an electrolyzer (splits water).'),
+K(36,'J','Detail & Evidence','Burning the stored hydrogen later in a fuel cell produces water as its exhaust — the same water the process started with.')
+];
+
+const T1_SCI = [
+K(1,'A','Data Interpretation — Tables','Table 2 shows Behavior 2 was displayed 3 times in Habitat X and 6 times in Habitat Y, a ratio of 3:6, which simplifies to 1:2.'),
+K(2,'F','Data Interpretation — Graphs','In Figure 1, brown anoles\' average perching height is about the same (roughly 0.6 m) in both Habitat Y and Habitat Z, but Behavior 4\'s count (5 vs. 17) and Behavior 5\'s average display time (49.6 s vs. 33.1 s) both differ between the two habitats — only perching height matches.'),
+K(3,'D','Data Interpretation — Tables','Table 3 reports only a single average display time (33.1 s) for brown anoles in Habitat Z, with no indication of how many individual measurements were averaged, so the count cannot be determined.'),
+K(4,'H','Data Interpretation — Graphs','In Figure 1, green anoles\' average perching height is about 0.9 m in Habitat X and about 1.6 m in Habitat Y, a difference of roughly 0.7 m.'),
+K(5,'D','Evaluating Claims Against Data','Anoles are reptiles, and reptiles are ectotherms that primarily absorb heat from their surroundings rather than generating it internally — the opposite of what an "endotherm" claim describes.'),
+K(6,'F','Reading Comprehension — Comparing Viewpoints','Student 3 places the basal cavity as the space directly beneath the floating ice shelf, between the ice and the ocean water below — matching the diagram that shows the cavity in that position.'),
+K(7,'C','Evaluating Claims Against Data','Student 1\'s mechanism depends on air warm enough to melt surface ice; if the air never rises above −10°C (well below freezing), surface ice cannot melt, so this information does not support Student 1\'s description.'),
+K(8,'C','Reading Comprehension — Comparing Viewpoints','Student 1 describes fractures accumulating "over many summers," and Student 4 describes calving occurring only "after several winter-summer cycles" — both processes described as unfolding over more than a single year.'),
+K(9,'B','Reading Comprehension — Comparing Viewpoints','Student 2 says both summer melting and winter snow accumulation are involved in calving, while Student 3 says the process happens only during summer (ocean-driven melting from below).'),
+K(10,'C','Reading Comprehension — Comparing Viewpoints','Student 2 explicitly agrees that summer air warming causes surface melting (matching Student 1), and Student 4 also describes summer melting and compaction of surface snow — both involve some form of surface melting, unlike Student 3, who says shelves "melt only from below."'),
+K(11,'C','Evaluating Claims Against Data','Since colony counts steadily dropped as cleaning time increased (Figure 3), the data best support the idea that S. carnaria removes bacteria from itself while cleaning.'),
+K(12,'B','Data Interpretation — Graphs','Reading Figure 1 near 250 mya, the %O₂ value is close to today\'s roughly 21%, higher than the other listed time points shown on the graph.'),
+K(13,'C','Data Interpretation — Graphs','At an initial %O₂ of 17 in Figure 2, dry paper\'s flame duration is roughly 6 seconds longer than pine wood\'s at that same oxygen level.'),
+K(14,'H','Evaluating Claims Against Data','Between 180–160 mya, Figure 1 shows %O₂ dropping below 15, yet paleowildfires are still recorded during that interval — contradicting a claim that fires require oxygen levels above 15%.'),
+K(15,'C','Data Interpretation — Graphs','Reading where each curve in Figure 2 first shows a nonzero flame duration (the ignition threshold), the order from highest to lowest required %O₂ is pine wood, then candle, then dry paper, then match.'),
+K(16,'H','Data Interpretation — Graphs','The bar for the interval around 90 mya in Figure 1 shows roughly 4 known paleowildfires.'),
+K(17,'B','Experimental Design','Specific growth rate (SGR) is the measured outcome that responds to the changing diet — it\'s the dependent variable in Experiment 1.'),
+K(18,'F','Experimental Design','Sample 1 received no heat treatment (0 min incubation, frozen immediately), making it the control for comparing vitamin C levels against the heated samples.'),
+K(19,'D','Data Interpretation — Graphs','Figure 2 shows Samples 3 (15 min) and 4 (30 min) both have lycopene concentrations around 5.5 mg/g tomato; 20 min falls between those two times, so it would most likely also land in the 5–6 mg/g range.'),
+K(20,'F','Evaluating Claims Against Data','Figure 1 shows vitamin C steadily declining with more heating (consistent with the claim), while Figure 2 shows lycopene actually increasing with heating (contradicting it) — so only vitamin C supports the claim.'),
+K(21,'C','Scientific Reasoning — Hypotheses & Predictions','Pure water boils at 100°C at 1 atm; since the water bath was held at 88°C, which is below that boiling point, the water was not boiling.'),
+K(22,'J','Data Interpretation — Graphs','Figure 1 shows all 4 samples have vitamin C concentrations between roughly 0.55 and 0.75 μmol/g tomato — every sample falls under 1.0 μmol/g tomato.'),
+K(23,'C','Experimental Design','Sample 2 was first incubated in the water bath, then frozen, and finally (after thawing) the sample-and-solvent mixture was filtered — order 2, 1, 3.'),
+K(24,'J','Data Interpretation — Graphs','Between F = 30 × 10⁷ and 40 × 10⁷, the 550°C curve rises fairly steadily, a range that can reasonably be approximated with a straight line, unlike the wavier regions elsewhere on the curve.'),
+K(25,'B','Data Interpretation — Graphs','Extrapolating the 280°C curve\'s decline and the 550°C curve\'s gradual rise past F = 48 × 10⁷ along their existing trends, the two lines would most likely meet around F = 60 × 10⁷.'),
+K(26,'J','Data Interpretation — Graphs','The 550°C curve sits consistently below the 280°C curve across the graph, and around F = 40 × 10⁷ it gives one of the lowest L values among the listed combinations.'),
+K(27,'D','Chemistry — Stoichiometry & Calculations','Alloy Q is 10.8% silicon by mass; in a 50 g sample, that\'s 0.108 × 50 g = 5.4 g of Si, matching Sample Z.'),
+K(28,'G','Chemistry — Stoichiometry & Calculations','Alloy Q is 0.22% magnesium by mass; in a 200 g ingot, that\'s 0.0022 × 200 g = 0.44 g of Mg.'),
+NK(29,'D','Data Interpretation — Graphs','CM1 adsorbed the most DOC from the pine leachate (Figure 1), CM2 adsorbed the most from the magnolia leachate (Figure 2), and CM3 also adsorbed the most from the magnolia leachate (Figure 3). Field-test question — not counted toward your score.'),
+NK(30,'J','Data Interpretation — Graphs','Averaging CM3\'s adsorption percentages across all 5 leachates in Figure 3 (roughly 35, 50, 32, 55, and 35 percent) gives a value closest to 40%. Field-test question — not counted toward your score.'),
+NK(31,'C','Data Interpretation — Graphs','Figure 2 shows CM2 adsorbed only about 7% of the maple leachate\'s DOC, while Figure 3 shows CM3 adsorbed about 35% — the opposite of what the statement claims, so it is not supported. Field-test question — not counted toward your score.'),
+NK(32,'J','Data Interpretation — Graphs','None of the three clay minerals reduce the oak leachate\'s DOC by more than 50% — CM1, CM2, and CM3 all adsorb noticeably less than half of the oak leachate\'s DOC. Field-test question — not counted toward your score.'),
+NK(33,'D','Evaluating Claims Against Data','The clay mineral particles are suspended in the leachate and adsorb DOC onto their surface rather than dissolving into it, so the mixture is a suspension, not a true solution. Field-test question — not counted toward your score.'),
+NK(34,'F','Experimental Design','Each mixture of leaves and filtered lake water was placed in the dark during the 10-week leaching period, preventing visible light from breaking down the DOC before it could be measured. Field-test question — not counted toward your score.'),
+K(35,'B','Data Interpretation — Tables','Table 2 shows that when the ammeter reads 19.8 mA, the corresponding relative light intensity is 50%.'),
+K(36,'F','Experimental Design','Experiment 2 held the color of light constant (no filter/no color change) while varying intensity, whereas Experiment 1 varied the color of light using different filters.'),
+K(37,'B','Physics — Light & Photoelectric Effect','The ejected particles are electrons, which are negatively charged and are drawn through the vacuum tube toward the positively-biased electrode to complete the circuit.'),
+K(38,'G','Physics — Light & Photoelectric Effect','Using K = E − M and any row of Table 1: M = E − K = 2.60 eV − 0.40 eV (blue) = 2.31 eV − 0.11 eV (green) = 3.10 eV − 0.90 eV (violet) = 2.20 eV in every case.'),
+K(39,'C','Physics — Light & Photoelectric Effect','Red (4.4 × 10¹⁴ Hz) and yellow (5.2 × 10¹⁴ Hz) failed to eject electrons, but green (5.6 × 10¹⁴ Hz) did — so the cutoff frequency falls between 5.2 × 10¹⁴ Hz and 5.6 × 10¹⁴ Hz.'),
+K(40,'J','Physics — Light & Photoelectric Effect','Solving E = hf for h using the green-light data: h = E/f = 2.31 eV ÷ (5.6 × 10¹⁴ Hz).')
+];
+
+const T2_SCI = [
+K(1,'D','Data Interpretation — Tables','Table 2 shows cyclopentane (C5H10) has a BP of 49°C at 1 atm.'),
+K(2,'F','Data Interpretation — Tables','Table 1\'s BP values for the n-alkanes (−42, −1, 36, 69, 98, 126, 151°C) rise steadily every time the carbon count increases — an increase only.'),
+K(3,'B','Data Interpretation — Tables','Of the cycloalkanes in Table 2, only cyclohexane (7°C), cyclooctane (15°C), and cyclononane (11°C) have MPs above 0°C (the MP of ice) — 3 alkanes total.'),
+K(4,'F','Data Interpretation — Tables','Figure 1\'s n-alkane has a 3-carbon chain (matching propane, C3H8) and its cycloalkane has a 3-carbon ring (matching cyclopropane, C3H6), the smallest compounds listed in each table.'),
+K(5,'C','Data Interpretation — Tables','Checking any row in Table 2 (e.g., cyclopropane C3H6, cyclononane C9H18) shows the hydrogen count is always exactly twice the carbon count.'),
+NK(6,'G','Scientific Reasoning — Hypotheses & Predictions','Gravity pulls gas toward the protostar\'s center (inward), while radiation pressure pushes gas away from the protostar (outward), inhibiting accretion. Field-test question — not counted toward your score.'),
+NK(7,'B','Reading Comprehension — Comparing Viewpoints','Scientist 2 states that the disk "reduces the effect of RP" in the equatorial plane, "allowing gas from the disk to readily accrete" — so accretion is favored near the equator. Field-test question — not counted toward your score.'),
+NK(8,'H','Reading Comprehension — Comparing Viewpoints','Eta Carinae\'s 120 MS mass, divided by each scientist\'s accretion cap, gives the minimum number of stars needed: 120/20 MS = 6 (Scientist 1), 120/40 MS = 3 (Scientist 2), and since Scientist 3 places no fixed cap, just 1 star (Scientist 3). Field-test question — not counted toward your score.'),
+NK(9,'C','Reading Comprehension — Comparing Viewpoints','A star emerging with a mass between Scientist 1\'s 20 MS cap and Scientist 2\'s 40 MS cap — like 30 MS — would exceed and weaken Scientist 1\'s claim while still falling within, and supporting, Scientist 2\'s higher cap. Field-test question — not counted toward your score.'),
+NK(10,'F','Reading Comprehension — Comparing Viewpoints','The passage states the disk forms "because a protostar rotates about its axis" — a result of the protostar\'s motion. Field-test question — not counted toward your score.'),
+NK(11,'C','Reading Comprehension — Comparing Viewpoints','The Sun\'s mass (1 MS) falls comfortably under even the strictest proposed accretion cap (Scientist 1\'s 20 MS), so all three scientists would agree it could have formed entirely through accretion. Field-test question — not counted toward your score.'),
+K(12,'F','Data Interpretation — Tables','Group 4 (100% sunlight) had a seedling mortality of 6%, meaning 94% of seedlings survived — the correct pie chart shows only a small mortality slice against a large survival majority.'),
+K(13,'A','Experimental Design','More layers of mesh block more sunlight, and Group 1 received the least sunlight (10%), so its pots most likely had the greatest number of mesh layers.'),
+K(14,'H','Data Interpretation — Tables','Group 1\'s seedling mortality was 8%, so its survival rate was 100% − 8% = 92%.'),
+K(15,'C','Data Interpretation — Tables','Since leaf area ratio decreases as dry mass increases, the group with the highest average dry mass — Group 3, at 0.80 g — most likely had the lowest leaf area ratio.'),
+K(16,'J','Experimental Design','The study manipulated sunlight intensity, the percent of maximum possible sunlight reaching each group of pots — an abiotic (nonliving) environmental factor.'),
+K(17,'D','Data Interpretation — Tables','Table 2 only reports each group\'s average dry mass (e.g., 0.58 g for Group 2); with no data on individual seedlings, one specific seedling\'s mass cannot be determined.'),
+K(18,'H','Experimental Design','Shaking the flasks keeps the Congo red solution and the solid B or MB particles in constant motion, maximizing the contact between the dye and the adsorbent particles.'),
+K(19,'D','Data Interpretation — Graphs','In Figure 3, MB\'s % CR removed rises steadily with shaking time, reaching roughly 80% by 90 minutes and about 88% by 120 minutes — so at 100 minutes it would most likely fall between 80% and 90%.'),
+K(20,'G','Data Interpretation — Graphs','In Figure 2, at a neutral pH of 7, the B curve sits at roughly 20% CR removed.'),
+K(21,'B','Data Interpretation — Graphs','Figure 2 shows % CR removed decreasing as pH increases, and Figure 3 shows it increasing with longer shaking time — so the lowest pH (5.0) paired with the longest shaking time (240 min) should remove the most dye.'),
+K(22,'G','Experimental Design','Each trial used one pair of flasks — one with B, one with MB — tested together at a single pH, so with 6 pH values tested, there were 6 total trials, each yielding a data point for both B and MB.'),
+K(23,'A','Data Interpretation — Graphs','By 0.200 g of MB, Figure 1 shows essentially 100% of the Congo red removed from the original 300 mg/L solution, leaving a remaining concentration of approximately 0 mg/L.'),
+K(24,'H','Reading Comprehension — Comparing Viewpoints','Student 3\'s model has the buoyant force equal to the entire weight of the rod (5.00 N), meaning the hand supports none of the weight and the full 5.00 N is transferred to the scale — the scale ends up supporting the rod\'s entire weight.'),
+K(25,'D','Evaluating Claims Against Data','Students 2, 3, and 4 all claim that water depth has no effect on pressure, which directly contradicts the fact that pressure increases with depth — weakening all three of their responses (unlike Student 1, who accounts for this effect).'),
+K(26,'G','Reading Comprehension — Comparing Viewpoints','Per Student 2\'s formula, the hand supports (5.00 N) − B = 5.00 − 1.37 = 3.63 N.'),
+K(27,'D','Reading Comprehension — Comparing Viewpoints','If no part of the rod is submerged, no water is displaced, so the buoyant force B would be zero. Per Student 1\'s formula, the hand would then support the rod\'s full 5.00 N weight.'),
+K(28,'F','Reading Comprehension — Comparing Viewpoints','Student 1 claims B equals the weight of the displaced water regardless of the rod\'s density, while Student 3 claims B equals the weight of the rod itself (since the rod is less dense than water).'),
+K(29,'D','Physics — Forces & Buoyancy','The bench must support both the scale\'s own weight (45.80 N) and the 10.00 N combined weight of the beaker and water resting on the scale, for a total of 45.80 + 10.00 = 55.80 N.'),
+K(30,'G','Data Interpretation — Tables','For 1.0% Pectin Z, TMA concentration falls steadily across all four storage times (28 → 25 → 20 → 15 mg/100 g) — a decrease only.'),
+K(31,'C','Data Interpretation — Tables','At 3 months, 0.3% Pectin Y measured 28 mg/100 g and 0.7% Pectin Y measured 32 mg/100 g; since 0.5% falls between those concentrations, its TMA value would most likely fall between 28 and 32 mg/100 g.'),
+K(32,'H','Experimental Design','Pectin type, pectin concentration, and storage time were all deliberately varied by the researchers (independent variables), while TMA concentration is the outcome that was measured (the dependent variable).'),
+K(33,'A','Scientific Reasoning — Hypotheses & Predictions','The passage states antioxidants break down faster with added heat, so storing the jars at a higher temperature (30°C instead of 20°C) would cause more TMA to break down, leaving less TMA remaining.'),
+K(34,'G','Chemistry — Stoichiometry & Calculations','Since 100 g of jam comes from 70 g of blackberries, and blackberries contain 200 mg TMA per 100 g, 70 g of blackberries contain (70/100) × 200 = 140 mg of TMA.'),
+K(35,'D','Experimental Design','With 9 batches of jam and 6 jars prepared for each batch, the total number of jars is 9 × 6 = 54.'),
+K(36,'F','Biology — Genetics & Population','The passage states Allele A and Allele B are "1 of the alleles...of a specific gene" — different versions of the very same gene.'),
+K(37,'B','Biology — Genetics & Population','Figure 1 shows every large population (P1–P4, each 10,000 amoebas) staying close to a 0.5 frequency of Allele A throughout, so a new large population would most likely also stay near 0.5 — meaning Allele B\'s frequency would also be about 0.5.'),
+K(38,'F','Data Interpretation — Graphs','In Figure 2, P5\'s Allele A frequency reaches 1.0 by G2, meaning Allele B was entirely absent from that population at that generation.'),
+K(39,'D','Biology — Genetics & Population','Figure 2\'s small populations (P5–P8, only 12 amoebas each) show large swings in allele frequency, including runs to complete fixation, while Figure 1\'s large populations (P1–P4) stay close to 0.5 throughout — showing genetic drift has a much greater effect in small populations.'),
+K(40,'F','Biology — Genetics & Population','Since each amoeba starts out homozygous for one allele and the initial Allele A frequency is 0.5 across a population of 10,000, half (5,000) are genotype AA and half (5,000) are genotype BB.')
+];
+
+const T3_SCI = [
+K(1,'B','Data Interpretation — Tables','At 273 K in Table 1, H₂ is 4.496 L at 5.00 atm and 2.256 L at 10.0 atm; the difference is about 2.2 L.'),
+K(2,'G','Data Interpretation — Tables','At 323 K in Table 2, the molar volumes from smallest to largest are Ar (26.486) < N₂ (26.492) < He (26.504) < H₂ (26.521).'),
+K(3,'A','Data Interpretation — Tables','At 773 K and 1.00 atm, every listed gas has a molar volume greater than the ideal 63.429 L, so none are smaller.'),
+K(4,'J','Scientific Reasoning — Hypotheses & Predictions','Mean free time decreases as volume decreases (particles are packed tighter); O₂ at 100.0 atm has the smallest molar volume of the choices, so it has the shortest mean free time.'),
+K(5,'D','Scientific Reasoning — Hypotheses & Predictions','Average kinetic energy depends on temperature, not volume; the 63 L sample corresponds to the higher temperature in Table 2, so its average kinetic energy is greater.'),
+K(6,'G','Data Interpretation — Graphs','Figure 3 shows the average number of colonies steadily dropping as cleaning time increases from 0 to 60 minutes — a decrease only.'),
+K(7,'D','Experimental Design','Experiment 3 used 3 groups of 10 S. carnaria, for a total of 30 flies tested.'),
+K(8,'F','Evaluating Claims Against Data','Figure 1 shows both fly species produced bacterial colonies after walking on E. coli, meaning both transferred bacteria — consistent with the claim.'),
+K(9,'B','Experimental Design','Keeping the agar sterile beforehand ensures any colonies that appear came from bacteria the flies carried onto the dish, not from contamination already present.'),
+K(10,'F','Experimental Design','Repeating Experiment 1 with a group of Species X flies under the same conditions gives a direct, controlled comparison to the other two species.'),
+K(11,'A','Scientific Reasoning — Hypotheses & Predictions','Since colony counts dropped as cleaning time increased (Figure 3), the most likely explanation is that S. carnaria remove bacteria from themselves while cleaning.'),
+K(12,'F','Data Interpretation — Graphs','Reading Figure 1, %O₂ near 250 mya is closest to today\'s roughly 21%, higher than at the other listed time points."'),
+K(13,'C','Data Interpretation — Graphs','At an initial %O₂ of 17 in Figure 2, dry paper\'s flame duration is roughly 6 seconds longer than pine wood\'s.'),
+K(14,'G','Evaluating Claims Against Data','Between 180–160 mya, %O₂ dips below 15 in Figure 1, yet paleowildfires are still recorded — contradicting the claim that fires require %O₂ above 15.'),
+K(15,'C','Data Interpretation — Graphs','Reading where each curve in Figure 2 first shows a nonzero flame duration: pine wood needs the highest initial %O₂ to ignite, then candle, then dry paper, then match.'),
+K(16,'F','Data Interpretation — Graphs','The bar for the 90 mya interval (falling between 95–85 mya) in Figure 1 shows about 4 known paleowildfires.'),
+NK(17,'A','Data Interpretation — Graphs','In Experiment 2, the W/D value only increased as oven temperature rose from 110°C to 140°C for PTs submerged 2 hr. Field-test question — not counted toward your score.'),
+NK(18,'F','Experimental Design','The control PTs were submerged in liquid water (not GLA solution) and heated at 25°C in Step 3. Field-test question — not counted toward your score.'),
+NK(19,'D','Experimental Design','Step 4 only used soak times of 10 min, 2 hr, or 24 hr — 18 hr was never tested in either experiment. Field-test question — not counted toward your score.'),
+NK(20,'G','Data Interpretation — Graphs','Figure 1 shows the 2 hr bars are consistently lower than the 10 min bars across every oven temperature tested. Field-test question — not counted toward your score.'),
+NK(21,'C','Scientific Reasoning — Hypotheses & Predictions','Experiment 2 shows W/D clearly rising with oven temperature (up to ~48% at 140°C) for the GLA + zinc nitrate PTs, directly contradicting a prediction of no increase. Field-test question — not counted toward your score.'),
+NK(22,'G','Data Interpretation — Graphs','Since every average wet strength W/D value shown is well below 100%, wet strength is consistently less than dry strength. Field-test question — not counted toward your score.'),
+K(23,'A','Scientific Reasoning — Hypotheses & Predictions','Student 1 ties purple pigment directly to plants receiving the most sunlight, matching a finding that purple pigment protects tissue from sun damage.'),
+K(24,'F','Reading Comprehension — Comparing Viewpoints','All four students agree every plant produces chlorophyll, the green pigment used for photosynthesis, regardless of stem color.'),
+K(25,'D','Reading Comprehension — Comparing Viewpoints','Student 1 links more sunlight to purple (not green) stems, and the other three students say sunlight has no effect on color at all — so none would predict added sunlight turns a purple stem green.'),
+K(26,'H','Genetics — Interpreting Crosses','A roughly 52:15 (about 3:1) ratio of purple to green offspring matches a single-gene, dominant/recessive inheritance pattern like Student 3\'s Gene Q model.'),
+K(27,'D','Genetics — Interpreting Crosses','Under Student 4\'s model (qq = purple), a qq parent crossed with a Qq parent produces both purple and green offspring, so the green-stemmed parent must be Qq.'),
+K(28,'J','Reading Comprehension — Comparing Viewpoints','Students 2, 3, and 4 all say sunlight doesn\'t determine stem color — so a plant getting 9 hours of sunlight could still be either purple or green depending on genotype or phosphorus, not the light itself.'),
+K(29,'B','Data Interpretation — Graphs','Matching the ~70 L point in Figure 2 to a month, then reading Table 1 for that month\'s irradiance points to March, at 153.8 W/m².'),
+K(30,'H','Experimental Design','The passage defines the cathode as where H₂ forms, so the daily H₂ volume measured at 4:00 p.m. was measured at the cathode.'),
+K(31,'B','Chemistry — Stoichiometry & Calculations','25% of 200 g of solution is 0.25 × 200 = 50 g of NaOH.'),
+K(32,'F','Chemistry — Stoichiometry & Calculations','The equation 2H₂O → 2H₂ + O₂ shows O₂ produced is half the H₂ produced; with roughly 40 L of H₂ in February, that\'s about 20 L of O₂.'),
+K(33,'C','Experimental Design','Step 2 was repeated once per day; over 30 days in June, that\'s 30 × 4.0 L = 120 L of NaOH solution added.'),
+K(34,'J','Scientific Reasoning — Hypotheses & Predictions','Pure water has far fewer dissolved ions than the NaOH solution, so it conducts electricity less efficiently, likely producing less H₂.'),
+K(35,'C','Physics — Waves & Extrapolation','The sketch in Figure 1 shows the pattern characteristic of the 3rd harmonic (three loops between the fixed ends).'),
+K(36,'H','Physics — Waves & Extrapolation','Matching the sketch to Experiment 2\'s fixed 25.0 Hz setup and extrapolating String Z\'s decreasing tension pattern points to f = 25.0 Hz, T = 0.11 N.'),
+K(37,'B','Physics — Waves & Extrapolation','1 cm of String Y (μ = 0.08 g/cm) has a mass of 0.08 g, the same as 4 cm of String X (μ = 0.02 g/cm): 0.02 × 4 = 0.08 g.'),
+K(38,'H','Physics — Waves & Extrapolation','Table 1 shows each harmonic\'s frequency is a whole-number multiple of the 1st harmonic\'s frequency (fₙ = n × f₁).'),
+K(39,'D','Physics — Waves & Extrapolation','Going from String Y to String Z roughly doubles μ and also roughly doubles the tension needed for a given harmonic; a string with double String Z\'s μ would need even more tension than 0.25 N.'),
+K(40,'H','Physics — Waves & Extrapolation','Comparing Strings X, Y, and Z, increasing μ corresponds to a lower frequency for a given harmonic (Table 1) but a higher required tension (Table 2).')
+];
+
+
+// ─── STRATEGY TIPS BY TOPIC ─────────────────────────────────────────────────
+const ENG_TIPS = {
+  'Punctuation — Commas':{strategy:'Read the sentence without the underlined comma(s) first. Ask: is this phrase essential to the meaning, or could it be removed without changing who/what is being talked about?',tips:['Essential (restrictive) phrases that identify which noun is meant take NO commas.','Nonessential (extra/parenthetical) information gets commas on both sides.','Interrupting words like "however," "for example," and "therefore" are set off by commas.','Never separate a subject from its verb with a single comma.','A single comma should almost never appear between a noun and the clause that identifies it — if you can\'t explain what the comma is doing grammatically, it\'s probably wrong.','Read the sentence aloud in your head — a natural pause isn\'t the same thing as a grammatically required comma.']},
+  'Punctuation — Colons & Semicolons':{strategy:'Before a colon or semicolon, the part of the sentence must be a complete, independent clause. A colon introduces an explanation, list, or example; a semicolon joins two related complete sentences.',tips:['Ask: "Could this stand alone as a sentence?" If not, a colon/semicolon is wrong there.','A colon says "here is what I mean" — the part before it must set that up completely.','Don\'t use a colon after an incomplete clause like "such as:" or "including:".','A semicolon works like a period grammatically — both sides must be independent clauses — but signals the two ideas are closely related.','Dashes can often do the same job as a colon in these questions, but only when both sides are still grammatically complete on their own.']},
+  'Punctuation — Appositives & Nonessential Info':{strategy:'An appositive renames or identifies a noun. If it\'s essential to know which noun is meant, use no commas; if it\'s extra detail, bracket it with commas.',tips:['Title + name ("photographer Martin Klimas") is usually essential — no comma between them.','Test: remove the appositive. If the sentence still identifies the same thing, it was nonessential — use commas.','Whatever punctuation opens the aside (comma, dash, parenthesis) must match on both sides — don\'t mix a comma on one end with a dash on the other.']},
+  'Sentence Structure — Run-Ons & Comma Splices':{strategy:'Find each independent clause (a group of words that could stand alone as a sentence). Two independent clauses need a period, semicolon, or comma + FANBOYS — never just a comma.',tips:['A comma alone joining two complete sentences is always a comma splice — a hard error.','Splitting into two full sentences is often the cleanest fix.','Watch for pronouns like "it" or "this" starting a new sentence — that\'s a valid fix, not a fragment.','FANBOYS (for, and, nor, but, or, yet, so) after a comma can correctly join two independent clauses — without one of those words, the comma alone isn\'t enough.','Fragments (missing a subject or a full verb) are just as wrong as run-ons — check both directions.']},
+  'Sentence Structure — Wordiness & Redundancy':{strategy:'The shortest option that keeps the meaning complete and grammatical is usually correct on the ACT. Cut phrases that just restate an idea already stated nearby.',tips:['If a word or phrase repeats an idea already expressed elsewhere in the sentence, delete it.','Watch for near-synonyms doubled up ("caress...tenderly" or "in effect, helping").','Active voice ("Klimas pours paint") is almost always more concise than passive voice ("paint is poured by Klimas").','When two answer choices say the same thing but one is shorter, the shorter one is very often correct — as long as it\'s still grammatical.','Don\'t confuse "concise" with "vague" — cutting words can\'t remove information the sentence actually needs.']},
+  'Grammar — Subject-Verb Agreement':{strategy:'Find the TRUE subject of the verb by crossing out prepositional phrases and interrupting clauses. Match the verb\'s number (singular/plural) to that subject, not to a nearby noun.',tips:['"The skin of all mantas is..." — the subject is "skin" (singular), not "mantas."','Gerund phrases ("landing on the good spaces") are singular.','Inverted sentences: find the subject that comes AFTER the verb and match to that.','Compound subjects joined by "and" are usually plural; subjects joined by "or"/"nor" agree with the closer one.','Collective nouns (team, group, family) are usually treated as singular unless the sentence clearly refers to individual members.']},
+  'Grammar — Verb Tense & Form':{strategy:'Identify the timeline established by the passage and pick the verb form that matches it. Watch for irregular past participles.',tips:['"Begin" → began (simple past) / begun (past participle, needs a helping verb like "had").','Past perfect ("had done") is for an action completed before another past action.','Keep verb tense consistent with the surrounding paragraph unless the timeline clearly shifts.','Watch for irregular verbs generally (swam/swum, wrote/written, drank/drunk) — the past-tense and past-participle forms are not interchangeable.','If a sentence is describing a general fact or ongoing truth, present tense may be correct even inside a past-tense narrative.']},
+  'Grammar — Pronouns':{strategy:'Find the antecedent (the noun the pronoun replaces) and match number (singular/plural) and case (subject/object/possessive).',tips:['Possessive "its/their" has no apostrophe. Contractions "it\'s/they\'re" mean "it is/they are."','If a pronoun\'s reference is unclear (could point to more than one noun), replace it with the specific noun.','Reflexive pronouns (itself, themselves) are only used when the subject acts on itself.','Check case: "who" for subjects, "whom" for objects — try substituting "he/him" to test which fits.','A pronoun must agree in number with its antecedent even when other nouns sit in between.']},
+  'Grammar — Modifiers':{strategy:'A modifying phrase at the start of a sentence must be immediately followed by the noun it describes. If it isn\'t, the modifier is "dangling."',tips:['Ask "who or what is doing this action?" then make sure that noun comes right after the comma.','Participial phrases ("Hoping to...", "Delivering a...") need a clear, immediately adjacent subject.','Misplaced modifiers can also happen mid-sentence — a descriptive phrase should sit right next to the thing it\'s describing, not far away from it.']},
+  'Style — Parallel Structure':{strategy:'When a sentence lists items, actions, or clauses, keep them in the same grammatical form throughout.',tips:['Match verb forms: if one item is "-ing," the others should be too (or all should be a base verb).','Look at surrounding sentences for an established pattern and match new sentences to it.','Parallelism applies to comparisons too ("more X than Y") — both sides of the comparison need the same grammatical form.']},
+  'Word Choice & Precision':{strategy:'Look for the word that most precisely captures the intended meaning — not just a word that\'s "close enough."',tips:['Eliminate choices that are close synonyms but slightly shift meaning, tone, or connotation.','Read the full sentence (and the one before/after) for context clues about exactly what\'s meant.','Watch for commonly confused word pairs (affect/effect, than/then, its/it\'s) hiding among the choices.']},
+  'Transitions':{strategy:'Determine the logical relationship between the two ideas being connected — cause/effect, contrast, addition, or example — then pick the transition word that matches.',tips:['Contrast: however, although, but, in contrast.','Cause/effect: therefore, as a result, so, consequently.','Addition/similarity: furthermore, similarly, also.','Read both the sentence before AND after the transition to determine the true relationship.','If two answer choices signal the same type of relationship (both showing contrast, for instance), look for which one flows more naturally as a sentence opener versus mid-sentence.']},
+  'Organization & Sentence Placement':{strategy:'Figure out what each sentence refers back to or sets up, then find the spot where it connects logically to its neighbors on both sides.',tips:['Look for pronouns, transition words, or repeated nouns that link a sentence to the one before it.','A new sentence should not interrupt a paragraph that\'s in the middle of making one specific point.','For "which paragraph" questions, summarize each paragraph\'s topic in a few words first, then match the new sentence to the closest fit.']},
+  'Rhetorical Skills — Adding/Deleting Information':{strategy:'Check exactly what the question asks the addition or deletion to accomplish, then judge whether the choice does that — not just whether it\'s accurate.',tips:['A true, well-written sentence can still be the WRONG answer if it doesn\'t serve the stated purpose.','For "should the writer make this addition" questions, decide first whether it belongs at all, then whether the reasoning given is correct.','"No, because..." answers can be correct even when the added sentence is factually true — the reasoning is what\'s being tested.']},
+  'Rhetorical Skills — Purpose & Tone':{strategy:'Identify the specific goal named in the question (e.g., "conveys," "emphasizes," "maintains the tone") and choose the option that most directly accomplishes that exact goal.',tips:['Eliminate options that are accurate but serve a different purpose than the one asked about.','Match tone carefully — playful, informal wording can be wrong in an otherwise straightforward, factual essay, and vice versa.','Underline the exact task verb in the question ("emphasizes," "illustrates," "conveys") — it tells you precisely what to look for.']},
+  'Overall Passage Purpose':{strategy:'Ask what the essay as a whole is trying to do — inform, narrate, argue, describe — then check whether the given purpose matches that and whether the answer\'s reasoning is accurate.',tips:['Both parts of the answer (yes/no AND the reasoning) must be correct — don\'t stop at the first part.','Think about the essay\'s major sections, not just one paragraph, when judging its overall purpose.','Re-skim your own quick mental summary of the passage before answering — these questions reward big-picture understanding over line-by-line recall.']},
+  'Punctuation — Apostrophes & Possessives':{strategy:'Decide whether the noun is singular or plural, then place the apostrophe according to that number — singular nouns take \u2019s, plural nouns already ending in s take just an apostrophe.',tips:['Singular possessive: add \u2019s (the bird\u2019s nest). Plural possessive (already ending in s): add only an apostrophe (the birds\u2019 nest).','A word like "registers\u2019" is possessive plural (belonging to multiple registers) — don\u2019t confuse it with a simple plural "registers" or a contraction.','If a plural noun doesn\u2019t end in s (children, geese), it still takes \u2019s (children\u2019s).']}
+};
+
+const MATH_TIPS = {
+  'Functions — Evaluating & Transformations':{strategy:'For evaluating, substitute the given values directly into the function and simplify carefully. For transformations, remember shifts happen opposite to intuition on the input variable.',tips:['f(x−h) shifts the graph RIGHT by h; f(x+h) shifts LEFT by h.','f(x)+k shifts UP by k; f(x)−k shifts DOWN by k.','When translating a point, apply the same shift used on the function to the point\'s coordinates.','Calculator check: on the digital test, graph both the original function and your answer choice in Desmos and confirm the transformation visually. On the paper test, plug the given point into your graphing calculator\'s table (or graph screen) to verify it lands where expected.']},
+  'Geometry — Angles & Triangles':{strategy:'Use the fact that a triangle\'s interior angles sum to 180° and that an exterior angle equals the sum of the two remote interior angles.',tips:['Mark all known angles on the figure as you find them — it makes remaining relationships easier to spot.','Straight lines measure 180°; full rotations around a point measure 360°.','If the figure looks close to scale, you can sanity-check an angle answer by comparing it visually to a known angle (like a right angle) in the same figure.']},
+  'Geometry — Area & Perimeter':{strategy:'Break irregular shapes into rectangles/triangles you can find the area of individually, then add or subtract.',tips:['For an "L-shaped" or notched figure, find the full bounding rectangle\'s area and subtract the missing piece.','Watch for unit conversions (e.g., square feet to square yards: divide by 9).','Estimate first — a rough sense of the figure\'s size helps you catch answer choices that are off by a factor of 10 or a decimal-point slip.']},
+  'Geometry — Coordinate Geometry':{strategy:'Use the slope, midpoint, and distance formulas directly — write them down if it helps avoid sign errors.',tips:['Slope = (y₂−y₁)/(x₂−x₁). Midpoint = ((x₁+x₂)/2, (y₁+y₂)/2). Distance = √((x₂−x₁)²+(y₂−y₁)²).','For triangle area with a horizontal or vertical side, use that side as the base for an easy height calculation.','Calculator check: on Desmos, plot the given points directly — you can read slope, midpoint, and distance right off the graph, or type the formula into the expression list to compute it exactly. On a graphing calculator, use the built-in stat/list or line-of-best-fit tools, or just compute by hand and verify by plotting.']},
+  'Trigonometry':{strategy:'Identify which sides are given relative to the angle (opposite, adjacent, hypotenuse) and apply SOH-CAH-TOA, or use the Law of Cosines/Sines for non-right triangles.',tips:['SOH-CAH-TOA: sin = opp/hyp, cos = adj/hyp, tan = opp/adj.','For two sides and the included angle in a non-right triangle, use the Law of Cosines.','Use the Pythagorean theorem to find a missing side before computing a ratio.','Calculator check: make sure your calculator is in the correct angle mode (degrees vs. radians) before evaluating any trig function — this is one of the most common avoidable errors on this topic. Desmos has a mode toggle; graphing calculators usually show DEG/RAD in the mode menu.']},
+  'Probability & Statistics':{strategy:'Identify the total number of possible outcomes and the number of favorable outcomes; for conditional probability, adjust the total after the first event occurs.',tips:['"Given that..." means part of the outcome is already fixed — recompute the sample space after that condition.','Expected value = sum of (each outcome\'s value × its probability).','Odds in favor = P(event) / P(not event), which is different from probability itself.','Calculator check: for combinations/permutations, both Desmos and most graphing calculators have nCr and nPr functions built in (often under a math or probability menu) — use them instead of computing factorials by hand to save time and avoid arithmetic slips.']},
+  'Number Sense & Patterns':{strategy:'Look for a repeating cycle (in digits, remainders, or values) and use modular arithmetic to jump to the right position without listing everything out.',tips:['For repeating decimals, find the length of the repeating block, then use (position − 1) mod (block length) to find which digit lands where.','For units digits of powers, find the cycle length (often 2 or 4) and use it the same way.','Calculator check: if you\'re unsure about a cycle, compute the first several terms by hand or on your calculator to confirm the pattern before jumping ahead — don\'t assume a cycle length without verifying at least two full repeats.']},
+  'Exponents, Radicals & Logarithms':{strategy:'Apply exponent rules methodically (multiply → add exponents, divide → subtract exponents) and convert between exponential and logarithmic form when needed.',tips:['a^m × a^n = a^(m+n); (a^m)^n = a^(mn).','If a^x = b, then x = log_a(b).','Rational exponents are roots: a^(1/2) = √a.','Calculator check: Desmos and most graphing calculators have a log button that accepts any base (log_a(b) syntax) — use it to double-check a logarithm answer instead of leaving it unverified in exact form.']},
+  'Algebra — Expressions & Equations':{strategy:'Simplify one side at a time — factor, distribute, and combine like terms carefully before solving.',tips:['Factor both numerator and denominator of rational expressions before canceling common factors.','Always note any values that make a denominator zero — those are excluded from the domain.','Calculator check: plug your final answer back into the original equation on your calculator to confirm both sides match — this catches sign errors and mis-simplifications quickly.']},
+  'Algebra — Inequalities':{strategy:'Solve inequalities like equations, but remember to flip the inequality sign when multiplying or dividing by a negative number.',tips:['For "true for all values of..." questions, test extreme values (very small, very large, negative) to check each option.','Calculator check: plug in a test value from your solution set into the original inequality on your calculator to confirm it holds true — and test a value just outside the boundary to confirm it doesn\'t.']},
+  'Algebra — Word Problems':{strategy:'Translate the situation into an equation piece by piece — identify fixed costs/amounts versus rates that multiply by a variable.',tips:['Write down what each number in the problem represents before combining them.','For "how much earlier/later" questions, compute each person\'s total time separately, then subtract.','Calculator check: once you\'ve set up the equation, let your calculator do the arithmetic — word problems are more about correct setup than hand computation, so save your mental energy for translating the words into math.']},
+  'Algebra — Quadratics & Functions':{strategy:'Vertex form y = a(x−h)² + k gives the vertex directly at (h, k) — watch the sign flip on h.',tips:['In (x + 17)², h = −17, not 17 — the vertex x-coordinate is the opposite of the sign shown.','For hyperbolas/conics, find the center first (usually the midpoint of key points), then work out a and b.','Calculator check: on Desmos, type the equation exactly as given and read the vertex or key features straight off the graph — it\'s an excellent way to confirm vertex-form and transformation questions in seconds. On a graphing calculator, use the graph and trace/minimum-maximum functions the same way.']},
+  'Sequences & Series':{strategy:'Use the arithmetic sequence formula aₙ = a₁ + (n−1)d, and solve for the common difference d using two known terms before finding the target term.',tips:['Once you know d, you can find any term by stepping forward or backward from a known term.','Calculator check: once you have a₁ and d, some graphing calculators (and Desmos with a table) let you generate a sequence directly — useful for double-checking a specific term without recomputing by hand.']},
+  'Complex Numbers':{strategy:'To divide by a complex number, multiply the numerator and denominator by the conjugate of the denominator to eliminate i from the bottom.',tips:['(a+bi)(a−bi) = a² + b², which is always real.','Remember i² = −1 when expanding products.','Calculator check: many graphing calculators (and Desmos) support complex number arithmetic directly — you can verify a division or multiplication result numerically if your calculator supports imaginary numbers.']},
+  'Conic Sections':{strategy:'Identify the type of conic from its vertices/foci, find the center, then determine a and b (or c) using the given points.',tips:['For a hyperbola, the center is the midpoint of the two vertices, and a is the distance from center to vertex.','Plug in any given point on the curve to solve for the remaining unknown constant.','Calculator check: type your final equation into Desmos and confirm it actually passes through the given points and has the right vertices — conic equations are easy to mistype, and graphing catches sign and placement errors immediately.']},
+  'Matrices & Vectors':{strategy:'Apply the operation (scalar multiplication, addition, or multiplication) entry-by-entry, matching each position in the result to the same position in the original matrix.',tips:['Scalar multiplication multiplies EVERY entry by the scalar — don\'t stop after the first row.','Matrix addition/subtraction only works between matrices of the same dimensions, entry by entry.','Calculator check: many graphing calculators have a built-in matrix editor (often under a MATRIX or 2nd/MATRIX menu) that can perform these operations directly — useful for double-checking a hand calculation on a longer matrix.']},
+  'Geometry — Right Triangles & Pythagorean Theorem':{strategy:'Whenever a figure contains a right angle and two known side lengths, check whether the Pythagorean theorem (a² + b² = c²) can find the missing side directly.',tips:['Identify the hypotenuse first (the side opposite the right angle, always the longest side) before assigning a, b, c.','Watch for "hidden" right triangles formed by diagonals or auxiliary segments inside rectangles, trapezoids, or other polygons.','Recognize common Pythagorean triples (3-4-5, 5-12-13, 7-24-25) to save time — 25 and 7 in a problem is a strong hint you\'re looking at a 7-24-25 triangle.']},
+  'Geometry — Volume & Surface Area':{strategy:'Identify the 3D shape involved and apply its volume or surface area formula directly, being careful with radius vs. diameter.',tips:['Cylinder volume: V = πr²h. Watch for problems that give you a diameter — halve it to get the radius before plugging in.','When a problem describes displaced volume (like water rising when an object is added), the object\'s volume equals the volume of the displaced liquid layer.','Calculator check: leave π symbolic (as "π" or "pi") through your calculation and only convert to a decimal at the very end, or check whether the answer choices are themselves left in terms of π — plugging in 3.14 too early can cause small rounding mismatches with the answer choices.']}
+};
+
+const READ_TIPS = {
+  'Main Idea & Author\'s Purpose':{strategy:'Ask "why did the author write this passage?" The correct answer must summarize the whole passage, not just one detail.',tips:['Eliminate answers that are too narrow (a single detail) or too broad (unsupported by the text).','Pay attention to purpose verbs like "argue," "describe," or "explain" — they signal different structures.','Try summarizing the passage in one sentence in your own words before looking at the choices — the right answer should closely match your summary.']},
+  'Detail & Evidence':{strategy:'Go back to the passage and locate exactly where the answer is stated or clearly implied by specific details.',tips:['The right answer is directly supported by the text — not a plausible-sounding outside idea.','Watch for answers that twist a real detail slightly, changing its meaning.','Use line references in the question as a starting point, but read a few sentences before and after — the answer is often nearby, not exactly on that line.']},
+  'Inference & Logical Reasoning':{strategy:'The correct inference follows directly and necessarily from what\'s stated — it shouldn\'t require outside assumptions.',tips:['Eliminate choices that go beyond what the passage actually supports.','The best inference is usually the most modest, direct conclusion from the evidence given.','If two choices both seem plausible, pick the one that requires the fewest extra assumptions to be true.']},
+  'Vocabulary in Context':{strategy:'Cover the answer choices, reread the sentence, and predict your own word for the blank/underlined word before checking the options.',tips:['Words can have multiple meanings — always check which meaning fits THIS specific context.','Eliminate choices that are technically synonyms but carry the wrong connotation for the sentence.','If your predicted word doesn\'t exactly match an option, look for the closest synonym rather than second-guessing your prediction.']},
+  'Structure & Function':{strategy:'Ask what a sentence or paragraph DOES — illustrate, contrast, transition, conclude — rather than just what it says.',tips:['Look at what comes immediately before and after to determine the sentence\'s structural role.','Key function words to watch for: "illustrates," "qualifies," "introduces," "shifts to."','For "this paragraph marks a shift" questions, name the topic before the shift and the topic after it — the answer usually mirrors that exact shift.']},
+  'Characterization & Tone':{strategy:'Look for descriptive details, word choice, and actions that reveal how a character is meant to come across, or whose perspective a description reflects.',tips:['Tone is shown through word choice and pacing, not just stated directly.','When a question asks "whose perspective," check who is doing the observing/describing in that section.','Don\'t confuse the narrator\'s tone with a character\'s tone — they can differ within the same passage.']},
+  'Comparing Passages':{strategy:'Identify each passage\'s main claim first, then determine exactly how they relate — agreement, contrast, or one adding nuance to the other.',tips:['Find the specific claim in one passage before searching the other for how it responds.','Watch for options that invent a relationship neither passage actually supports.','For "similarity between the passages" questions, look for a topic both authors actually discuss — not just topics that sound related.']},
+  'Data & Graph Interpretation':{strategy:'Read titles, labels, and units before reading the question, then find the specific data point or comparison being asked about.',tips:['Double-check whether the question asks for an increase/decrease, a specific value, or a comparison between two things.','Eliminate choices that misstate the direction or scale of a trend shown in the data.','When a passage includes both text and numbers, use the text to understand what the numbers mean before comparing values.']},
+  'Narrative Point of View & Perspective':{strategy:'Identify whether the narrator uses "I" (first person) or refers to characters as "he/she/they" (third person), and whether the narrator is a character taking part in the events or an outside observer.',tips:['First person = narrator uses "I" and is a character in the story; third person = narrator uses "he/she/they" and stands outside the action.','"Present in the action" means the narrator directly experiences the events described; "not present" means the narrator only reports on others.','Check whether the narrator reveals the inner thoughts/feelings of one character only, or of multiple characters — that detail often distinguishes similar-looking answer choices.']}
+};
+
+const SCI_TIPS = {
+  'Data Interpretation — Tables':{strategy:'Locate the exact row and column requested, and double-check units and conditions (temperature, pressure) before comparing values.',tips:['When comparing multiple values, list them out in order first to avoid mis-ranking.','Watch for questions that require subtracting or combining two table values.','Underline or circle the exact row/column the question refers to before doing any math — a surprising number of errors on this topic come from reading the wrong cell.']},
+  'Data Interpretation — Graphs':{strategy:'Read the axis labels, legend, and units first, then locate the specific point or trend the question asks about.',tips:['For "which time/value is closest to X" questions, scan the whole graph before picking the closest point.','Pay attention to whether a trend increases only, decreases only, or does both.','If a graph has multiple lines or bars, trace only the one the question asks about — don\'t let your eye drift to a nearby series.']},
+  'Experimental Design':{strategy:'Think about what each step of the procedure controls for, and what varies between experimental groups.',tips:['Controls exist to rule out alternative explanations — ask what a control isolates.','To test a new claim, look for the answer that changes only one variable relative to an existing experiment.','List out what stayed the same and what changed between experiments — the difference usually points directly to what\'s being tested.']},
+  'Scientific Reasoning — Hypotheses & Predictions':{strategy:'Identify the hypothesis being tested, then determine what result would support it (matches the predicted pattern) or contradict it.',tips:['A hypothesis is supported when data shows the predicted relationship; it\'s weakened when data shows the opposite or no relationship.','Stay focused only on the specific hypothesis named — don\'t bring in outside assumptions.','Restate the hypothesis in your own words as an "if...then..." statement — it makes it much easier to check data against it.']},
+  'Evaluating Claims Against Data':{strategy:'Check the claim against the actual data point by point — a claim is only "consistent" if every part of it is supported by what\'s shown.',tips:['If the claim is contradicted by even one data point, the data is "inconsistent" with it.','Watch for claims that are only partially supported.','Break multi-part claims into separate pieces and check each piece against the data individually before deciding overall.']},
+  'Chemistry — Stoichiometry & Calculations':{strategy:'Use the balanced equation\'s mole ratios to relate the amounts of different substances, and watch percent-by-mass calculations carefully.',tips:['2H₂O → 2H₂ + O₂ means H₂ is produced at twice the rate of O₂.','Percent by mass of X in a solution × total mass of solution = mass of X.','Write out the balanced equation\'s coefficients explicitly before setting up a ratio — it\'s easy to misapply a ratio from memory.']},
+  'Genetics — Interpreting Crosses':{strategy:'Compare the observed ratio of offspring phenotypes (like 3:1) to the ratio predicted by each proposed genetic model.',tips:['A roughly 3:1 ratio typically signals a single dominant/recessive gene with heterozygous parents.','Work out expected genotypes/phenotypes for a cross before comparing to the actual data.','A quick Punnett square (even a rough mental one) is often faster than trying to reason through a cross in your head.']},
+  'Reading Comprehension — Comparing Viewpoints':{strategy:'Summarize each proposed explanation in your own words, noting exactly what each one says does (and doesn\'t) affect the outcome, then compare them side by side.',tips:['Make a quick chart of what each student/scientist claims causes the result — it makes "which one(s) agree" questions much faster.','Watch for explanations that sound similar but differ in one key detail (like whether sunlight matters).','Note which variables each viewpoint says DON\'T matter, not just what they say does — those details are often what the question is really testing.']},
+  'Physics — Waves & Extrapolation':{strategy:'Look for consistent numeric patterns across the given data (like fₙ = n × f₁), then extend that pattern to answer questions about values not directly shown.',tips:['Check whether frequency or tension increases or decreases as another variable (like mass per unit length) changes.','When comparing two strings, look at how a value scales when a table quantity roughly doubles.','Try to identify the underlying rule connecting two tables (e.g., matching a harmonic number across both) before extrapolating to a new value.']},
+  'Physics — Light & Photoelectric Effect':{strategy:'Use the given equation (K = E − M, or E = hf) as a direct plug-and-solve tool, and treat "no electrons ejected" data points as evidence that E was below the metal\'s minimum energy M.',tips:['M (the minimum energy to eject an electron) is constant for a given metal — compute it from any row where K is known (M = E − K) and confirm it matches across multiple rows.','The cutoff frequency is the lowest frequency that still ejects an electron — it lies between the highest frequency that failed and the lowest frequency that succeeded.','Electrons are negatively charged and are drawn toward the positive terminal (the electrode) to complete a circuit — keep charge and direction of motion straight when a question asks about both.']},
+  'Physics — Forces & Buoyancy':{strategy:'Track how each force (gravity, buoyancy, water pressure) acts on the object versus the container, and use Newton\'s third law to connect the two.',tips:['Buoyant force on a submerged object equals the weight of the fluid it displaces, regardless of the object\'s own density.','Whatever downward force buoyancy removes from your hand is added right back onto the surface below (the beaker/scale) — the two must balance.','For a scale or surface holding multiple stacked objects, the total force it must support is the sum of everything resting on it, including its own weight if the question asks about the surface beneath it.']},
+  'Biology — Genetics & Population':{strategy:'Track how allele frequency changes across generations, and remember that random chance (genetic drift) causes bigger swings in small populations than in large ones.',tips:['Genetic drift has a much larger effect on small populations — a large population\'s allele frequency tends to stay close to its starting value over many generations.','Allele frequency for one version of a gene plus the frequency of the other version must always add up to 1 (100%).','If a population starts with a given frequency of homozygous individuals, multiply that frequency by the total population size to get the actual number of individuals with each genotype.']}
+};
+
+
+// ─── RAW SCORE → SCALED SCORE CONVERSION ───────────────────────────────────────
+// Format: [minRaw, maxRaw, scaledScore] — highest range first. Raw score is out
+// of the SCORED question count only (English 40, Math 41, Reading 27, Science
+// 34), since field-test questions are excluded. These are the OFFICIAL scale
+// conversions published in ACT's own scoring key for each Online Practice
+// Test form (2025/2026 cycle). Practice Test 1 and Practice Test 3 happen to
+// share the same conversion table (CONVERSION_1_3 below); Practice Test 2 is
+// a different form with its own official conversion table (CONVERSION_2).
+const CONVERSION_1_3 = {
+  eng: [
+    [40,40,36],[38,39,35],[37,37,33],[36,36,31],[35,35,29],[34,34,28],[33,33,27],[32,32,26],
+    [31,31,25],[30,30,24],[29,29,23],[27,28,22],[26,26,21],[24,25,20],[23,23,19],[22,22,18],
+    [21,21,17],[20,20,16],[18,19,15],[17,17,14],[15,16,13],[14,14,12],[12,13,11],[9,11,10],
+    [8,8,9],[7,7,8],[5,6,7],[4,4,6],[3,3,5],[2,2,3],[1,1,2],[0,0,1]
+  ],
+  math: [
+    [40,41,36],[39,39,35],[37,38,34],[36,36,33],[35,35,32],[34,34,31],[33,33,30],[31,32,29],
+    [30,30,28],[28,29,27],[27,27,26],[26,26,25],[25,25,24],[24,24,23],[23,23,22],[22,22,21],
+    [21,21,20],[19,20,19],[18,18,18],[15,17,17],[13,14,16],[10,12,15],[8,9,14],[6,7,13],
+    [5,5,12],[4,4,11],[3,3,9],[2,2,7],[1,1,5],[0,0,1]
+  ],
+  read: [
+    [27,27,36],[26,26,35],[25,25,34],[24,24,32],[23,23,30],[22,22,28],[21,21,26],[20,20,25],
+    [19,19,24],[18,18,23],[17,17,22],[16,16,21],[15,15,20],[14,14,18],[13,13,17],[12,12,16],
+    [11,11,15],[10,10,14],[9,9,13],[7,8,12],[6,6,11],[5,5,10],[4,4,9],[3,3,7],
+    [2,2,5],[1,1,3],[0,0,1]
+  ],
+  sci: [
+    [34,34,36],[33,33,35],[32,32,34],[31,31,33],[30,30,32],[29,29,31],[28,28,30],[27,27,29],
+    [26,26,28],[25,25,27],[24,24,26],[22,23,25],[21,21,24],[19,20,23],[18,18,22],[17,17,21],
+    [16,16,20],[15,15,19],[13,14,18],[12,12,17],[11,11,16],[10,10,15],[9,9,14],[7,8,12],
+    [6,6,11],[5,5,10],[4,4,9],[3,3,7],[2,2,6],[1,1,3],[0,0,1]
+  ]
+};
+
+const CONVERSION_2 = {
+  eng: [
+    [40,40,36],[38,39,35],[37,37,34],[36,36,32],[35,35,30],[34,34,28],[33,33,27],[32,32,26],
+    [31,31,25],[30,30,24],[28,29,23],[27,27,22],[25,26,21],[23,24,20],[22,22,19],[21,21,18],
+    [20,20,17],[19,19,16],[17,18,15],[15,16,14],[14,14,13],[13,13,12],[10,12,11],[8,9,10],
+    [7,7,9],[6,6,8],[5,5,7],[4,4,6],[3,3,5],[2,2,4],[1,1,2],[0,0,1]
+  ],
+  math: [
+    [40,41,36],[39,39,35],[38,38,34],[37,37,33],[36,36,31],[35,35,30],[34,34,29],[33,33,28],
+    [31,32,27],[30,30,26],[28,29,25],[27,27,24],[26,26,23],[25,25,22],[24,24,21],[23,23,20],
+    [22,22,19],[20,21,18],[17,19,17],[14,16,16],[12,13,15],[8,11,14],[7,7,13],[6,6,12],
+    [5,5,11],[4,4,10],[3,3,9],[2,2,7],[1,1,4],[0,0,1]
+  ],
+  read: [
+    [27,27,36],[26,26,35],[25,25,34],[24,24,32],[23,23,30],[22,22,28],[21,21,27],[20,20,25],
+    [19,19,24],[18,18,23],[17,17,22],[16,16,21],[15,15,20],[14,14,18],[13,13,17],[12,12,16],
+    [11,11,15],[10,10,14],[9,9,13],[8,8,12],[6,7,11],[5,5,10],[4,4,9],[3,3,7],
+    [2,2,5],[1,1,3],[0,0,1]
+  ],
+  sci: [
+    [34,34,36],[33,33,35],[32,32,34],[31,31,32],[30,30,30],[29,29,28],[28,28,27],[26,27,26],
+    [25,25,25],[23,24,24],[21,22,23],[20,20,22],[18,19,21],[17,17,20],[16,16,19],[14,15,18],
+    [13,13,17],[12,12,16],[11,11,15],[10,10,14],[9,9,13],[8,8,12],[6,7,11],[5,5,10],
+    [4,4,9],[3,3,7],[2,2,5],[1,1,3],[0,0,1]
+  ]
+};
+
+const CONVERSION_BY_TEST = { 1: CONVERSION_1_3, 2: CONVERSION_2, 3: CONVERSION_1_3 };
+
+function rawToScaled(sec, raw, testNum) {
+  const table = (CONVERSION_BY_TEST[testNum] || CONVERSION_1_3)[sec];
+  for (let i = 0; i < table.length; i++) {
+    const [lo, hi, scaled] = table[i];
+    if (raw >= lo && raw <= hi) return scaled;
+  }
+  return 1;
+}
+
+// ─── UI LOGIC ─────────────────────────────────────────────────────────────────
+function selectTest(n) {
+  state.test = n;
+  document.querySelectorAll('.test-btn').forEach(b => b.classList.remove('selected'));
+  document.querySelectorAll('.test-btn')[n - 1].classList.add('selected');
+  document.getElementById('step3').classList.remove('hidden');
+  document.getElementById('step3').scrollIntoView({ behavior: 'smooth' });
+}
+
+function resetTest() {
+  state.test = null;
+  state.sections = [];
+  document.querySelectorAll('.test-btn').forEach(b => b.classList.remove('selected'));
+  document.querySelectorAll('.section-check').forEach(el => el.classList.remove('checked'));
+  document.getElementById('step3').classList.add('hidden');
+  document.getElementById('step4').classList.add('hidden');
+  document.getElementById('report').style.display = 'none';
+}
+
+function toggleSection(key) {
+  const el = document.getElementById('sc-' + key);
+  const idx = state.sections.indexOf(key);
+  if (idx === -1) { state.sections.push(key); el.classList.add('checked'); }
+  else { state.sections.splice(idx, 1); el.classList.remove('checked'); }
+}
+
+function proceedToAnswers() {
+  if (!state.sections.length) { alert('Please select at least one section to grade.'); return; }
+  if (!state.test) { alert('Please select a test first.'); return; }
+  buildAnswerTables();
+  buildTimingInputs();
+  document.getElementById('step4').classList.remove('hidden');
+  document.getElementById('step4').scrollIntoView({ behavior: 'smooth' });
+}
+
+function backToSections() {
+  document.getElementById('step4').classList.add('hidden');
+  document.getElementById('step3').scrollIntoView({ behavior: 'smooth' });
+}
+
+function getDataForSection(sec) {
+  const T = {
+    1: { eng: T1_ENG, math: T1_MATH, read: T1_READ, sci: T1_SCI },
+    2: { eng: T2_ENG, math: T2_MATH, read: T2_READ, sci: T2_SCI },
+    3: { eng: T3_ENG, math: T3_MATH, read: T3_READ, sci: T3_SCI }
+  };
+  return (T[state.test] && T[state.test][sec]) ? T[state.test][sec] : [];
+}
+
+function buildAnswerTables() {
+  const container = document.getElementById('answer-sections');
+  container.innerHTML = '';
+  const orderedSecs = ['eng','math','read','sci'].filter(s => state.sections.includes(s));
+  orderedSecs.forEach(function(sec, si) {
+    const def = SECTION_DEFS[sec];
+    const data = getDataForSection(sec);
+    let rows = '';
+    data.forEach(function(item) {
+      const key = sec + '_' + item.q;
+      let opts = '<option value="">— Select —</option>';
+      const choices = (item.q % 2 === 0) ? def.evenChoices : def.oddChoices;
+      choices.forEach(function(c){ opts += '<option value="'+c+'">'+c+'</option>'; });
+      opts += '<option value="skip">Skip / Omit</option>';
+      const ansInput = '<select class="ans-select" id="' + key
+        + '" data-key="' + key + '" data-correct="' + item.c
+        + '" onchange="handleMC(this)">' + opts + '</select>';
+      const ftTag = item.ns ? ' <span class="field-tag">FT</span>' : '';
+      rows += '<tr' + (item.ns ? ' class="ft-row"' : '') + '>'
+        + '<td class="q-num-cell">' + item.q + '</td>'
+        + '<td>' + ansInput + '</td>'
+        + '<td style="font-weight:700;color:var(--ink);text-align:center;width:80px;">' + item.c + '</td>'
+        + '<td><span class="result-badge none" id="' + key + '-r">—</span></td>'
+        + '<td class="topic-cell">' + item.t + ftTag + '</td>'
+        + '</tr>';
+    });
+    const divider = si > 0 ? '<hr class="section-divider">' : '';
+    container.innerHTML += divider
+      + '<div class="section-answers">'
+      + '<div class="section-answers-title">' + def.label
+      + ' <span class="section-badge">' + def.count + ' Questions</span></div>'
+      + '<div class="answer-table-wrap"><table class="answer-table">'
+      + '<thead><tr><th>#</th><th>Your Answer</th><th>Correct Answer</th><th>Result</th><th>Topic</th></tr></thead>'
+      + '<tbody>' + rows + '</tbody>'
+      + '</table></div></div>';
+  });
+}
+
+function buildTimingInputs() {
+  const container = document.getElementById('timing-inputs');
+  container.innerHTML = '';
+  const orderedSecs = ['eng','math','read','sci'].filter(s => state.sections.includes(s));
+  orderedSecs.forEach(function(sec) {
+    const def = SECTION_DEFS[sec];
+    container.innerHTML += '<div class="timing-row">'
+      + '<div class="timing-label">' + def.label
+      + '<br><span style="color:var(--grey);font-size:11px;">Allotted: ' + def.allotted + ' min</span></div>'
+      + '<div style="display:flex;align-items:center;gap:8px;">'
+      + '<input type="number" class="timing-input" id="time-' + sec
+      + '" min="0" max="99" step="1" placeholder="—">'
+      + '<span style="font-size:12px;color:var(--grey);">min</span>'
+      + '</div></div>';
+  });
+}
+
+// ─── ANSWER HANDLERS ─────────────────────────────────────────────────────────
+function handleMC(el) {
+  const key = el.dataset.key;
+  const correct = el.dataset.correct;
+  const val = el.value;
+  const badge = document.getElementById(key + '-r');
+  el.className = 'ans-select';
+  if (!val) { badge.className = 'result-badge none'; badge.textContent = '—'; state.answers[key] = null; return; }
+  if (val === 'skip') { el.classList.add('sel-skip'); badge.className = 'result-badge skip'; badge.textContent = 'Skipped'; state.answers[key] = 'skip'; return; }
+  state.answers[key] = val;
+  if (val === correct) { el.classList.add('sel-correct'); badge.className = 'result-badge correct'; badge.textContent = '✓ Correct'; }
+  else { el.classList.add('sel-wrong'); badge.className = 'result-badge wrong'; badge.textContent = '✗ Wrong'; }
+}
+
+// ─── SCORING ─────────────────────────────────────────────────────────────────
+function scoreSection(data, prefix) {
+  // "blank" = the student never touched the dropdown for this question.
+  // "skipped" = the student explicitly chose Skip/Omit — this still counts as
+  // "attempted" (per how a real bubble sheet works: they saw it and moved on).
+  let correct = 0, wrong = [], skipped = 0, blank = 0, total = 0;
+  data.forEach(function(item) {
+    if (item.ns) return; // field-test / unscored questions don't count toward raw score
+    total++;
+    const key = prefix + '_' + item.q;
+    const val = state.answers[key];
+    if (!val) { blank++; return; }
+    if (val === 'skip') { skipped++; return; }
+    if ((val + '').toUpperCase() === (item.c + '').toUpperCase()) correct++;
+    else wrong.push(item);
+  });
+  const attempted = total - blank;
+  return { correct: correct, wrong: wrong, skipped: skipped, blank: blank, total: total, attempted: attempted };
+}
+
+// The scaled score is a direct lookup of the student's actual raw score
+// (correct count, out of the full scored-question total) on the real ACT
+// conversion table. That table is calibrated for the full section, so if a
+// student only answers part of it, this will read low — that's expected and
+// accurate to how ACT scoring actually works, not a bug. Returns null if
+// nothing was attempted at all.
+function sectionScaled(sec, s) {
+  if (s.attempted === 0) return null;
+  return rawToScaled(sec, s.correct, state.test);
+}
+
+// ─── REPORT ──────────────────────────────────────────────────────────────────
+function generateReport() {
+  const name = document.getElementById('studentName').value.trim() || 'Student';
+  const dateVal = document.getElementById('dateCompleted').value;
+  const dateStr = dateVal ? new Date(dateVal + 'T12:00:00').toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) : '\u2014';
+
+  const orderedSecs = ['eng','math','read','sci'].filter(function(s) { return state.sections.indexOf(s) !== -1; });
+
+  orderedSecs.forEach(function(sec) {
+    const inp = document.getElementById('time-' + sec);
+    state.sectionTimes[sec] = (inp && inp.value) ? parseFloat(inp.value) : null;
+  });
+
+  const scored = {};
+  state.sections.forEach(function(sec) {
+    scored[sec] = scoreSection(getDataForSection(sec), sec);
+  });
+
+  document.getElementById('rep-testnum').textContent = TEST_LABELS[state.test] || ('Practice Test ' + state.test);
+  document.getElementById('rep-name').textContent = name;
+  document.getElementById('rep-date').textContent = dateStr;
+
+  // Composite score card — per the Enhanced ACT (2025+), the Composite is the
+  // average of English, Math, and Reading only. Science is now optional and
+  // reported as its own standalone scaled score (it does not factor into the
+  // Composite at all on the current ACT).
+  const compositeCard = document.getElementById('compositeCard');
+  const compBody = document.querySelector('#composite-table-body tbody');
+  compBody.innerHTML = '';
+  const scaledBySec = {};
+  orderedSecs.forEach(function(sec) {
+    const s = scored[sec];
+    const scaled = sectionScaled(sec, s);
+    scaledBySec[sec] = scaled;
+    compBody.innerHTML += '<tr><td>' + SECTION_DEFS[sec].label + '</td><td>' + s.correct + '/' + s.attempted + '</td><td>' + (scaled === null ? '\u2014' : scaled) + '</td></tr>';
+  });
+
+  const hasCore = ['eng','math','read'].every(function(s){ return scaledBySec[s] !== undefined && scaledBySec[s] !== null; });
+  const hasSci = scaledBySec.sci !== undefined && scaledBySec.sci !== null;
+
+  if (hasCore) {
+    const composite = Math.round((scaledBySec.eng + scaledBySec.math + scaledBySec.read) / 3);
+    document.getElementById('rep-composite').textContent = composite;
+  } else {
+    document.getElementById('rep-composite').textContent = '\u2014';
+  }
+
+  if (hasSci) {
+    document.getElementById('rep-stem-label').textContent = 'Science Score (reported separately)';
+    document.getElementById('rep-stem').textContent = scaledBySec.sci;
+  } else {
+    document.getElementById('rep-stem-label').textContent = '';
+    document.getElementById('rep-stem').textContent = '';
+  }
+
+  compositeCard.style.display = orderedSecs.length ? 'block' : 'none';
+
+  const body = document.getElementById('reportBody');
+  body.innerHTML = '';
+
+  orderedSecs.forEach(function(sec) {
+    const def = SECTION_DEFS[sec];
+    const s = scored[sec];
+    const data = getDataForSection(sec);
+    const scaled = sectionScaled(sec, s);
+    const isPartial = s.attempted > 0 && s.attempted < s.total;
+    const timeTaken = state.sectionTimes[sec];
+
+    // Collect good/weak topics with Q numbers (includes field-test items, since
+    // those still matter for review even though they're excluded from scoring)
+    const goodTopics = {}, weakTopics = {};
+    data.forEach(function(item) {
+      const key = sec + '_' + item.q;
+      const val = state.answers[key] || '';
+      if (!val || val === 'skip') return;
+      const isC = (val + '').toUpperCase() === (item.c + '').toUpperCase();
+      const topic = item.t;
+      if (isC) {
+        if (!goodTopics[topic]) goodTopics[topic] = [];
+        goodTopics[topic].push(item.q);
+      } else {
+        if (!weakTopics[topic]) weakTopics[topic] = [];
+        weakTopics[topic].push(item.q);
+      }
+    });
+
+    const goodHTML = Object.keys(goodTopics).length
+      ? Object.entries(goodTopics).map(function(e){return '<li><span class="topic-tag">Q'+e[1].join(', Q')+'</span> '+e[0]+'</li>';}).join('')
+      : '<li>Keep practicing — you\u2019ll get here!</li>';
+    const weakHTML = Object.keys(weakTopics).length
+      ? Object.entries(weakTopics).map(function(e){return '<li><span class="topic-tag">Q'+e[1].join(', Q')+'</span> '+e[0]+'</li>';}).join('')
+      : '<li>No major weak areas — great job!</li>';
+
+    let scoreRows = '';
+    data.forEach(function(item) {
+      const key = sec + '_' + item.q;
+      const val = state.answers[key] || '';
+      if (!val) return;
+      const studentDisp = val === 'skip' ? '\u2014' : val.toUpperCase();
+      const ftTag = item.ns ? ' <span class="field-tag">FT</span>' : '';
+      if (item.ns) {
+        const isC = val !== 'skip' && (val + '').toUpperCase() === (item.c + '').toUpperCase();
+        const isS = val === 'skip';
+        let mark;
+        if (isS)       mark = '<span class="skip-mark">\u2014 skipped</span>';
+        else if (isC)  mark = '<span class="correct-mark">\u2713</span>';
+        else           mark = '<span class="wrong-mark">\u2717 (' + val.toUpperCase() + ')</span>';
+        scoreRows += '<tr class="ft-row">'
+          + '<td>' + item.q + '</td>'
+          + '<td>' + studentDisp + '</td>'
+          + '<td>' + item.c + '</td>'
+          + '<td>' + mark + '</td>'
+          + '<td style="font-size:12px;color:var(--grey)">' + item.t + ftTag + '</td>'
+          + '</tr>';
+        return;
+      }
+      const isC = val !== 'skip' && (val + '').toUpperCase() === (item.c + '').toUpperCase();
+      const isS = val === 'skip';
+      let mark;
+      if (isS)       mark = '<span class="skip-mark">\u2014 skipped</span>';
+      else if (isC)  mark = '<span class="correct-mark">\u2713</span>';
+      else           mark = '<span class="wrong-mark">\u2717 (' + val.toUpperCase() + ')</span>';
+      scoreRows += '<tr>'
+        + '<td>' + item.q + '</td>'
+        + '<td>' + studentDisp + '</td>'
+        + '<td>' + item.c + '</td>'
+        + '<td>' + mark + '</td>'
+        + '<td style="font-size:12px;color:var(--grey)">' + item.t + '</td>'
+        + '</tr>';
+    });
+    if (scoreRows) {
+      scoreRows += '<tr class="raw-score-row"><td colspan="4">Raw Score (of ' + s.attempted + ' answered, out of ' + s.total + ' scored questions total)</td><td>' + s.correct + '/' + s.attempted + '</td></tr>';
+    }
+
+    const timePill = timeTaken
+      ? '<div class="score-pill"><div class="pill-label">Time Taken</div><div class="pill-score" style="font-size:22px;color:var(--ink2);">' + timeTaken + 'm</div><div class="pill-detail">allotted: ' + def.allotted + 'm</div></div>'
+      : '';
+
+    const pct = s.attempted ? Math.round((s.correct / s.attempted) * 100) : 0;
+    const scaledDisplay = scaled === null ? '\u2014' : scaled;
+
+    const partialNote = isPartial
+      ? '<p style="font-size:12px;color:var(--grey);font-style:italic;margin:-6px 0 16px;">Only ' + s.attempted + ' of ' + s.total + ' scored questions were answered — the scaled score above reflects that raw score as-is. Scaled scores can only be fully accurate when the entire section is completed.</p>'
+      : '<p style="font-size:12px;color:var(--grey);font-style:italic;margin:-6px 0 16px;">Scaled scores can only be fully accurate when the entire section is completed.</p>';
+
+    const card = document.createElement('div');
+    card.className = 'card pdf-break';
+    card.innerHTML = '<div class="card-title">' + def.label + '</div>'
+      + '<div class="score-summary">'
+      + '<div class="score-pill"><div class="pill-label">Raw Score</div><div class="pill-score">' + s.correct + '/' + s.attempted + '</div><div class="pill-detail">of ' + s.total + ' scored questions</div></div>'
+      + '<div class="score-pill"><div class="pill-label">Scaled Score</div><div class="pill-score" style="color:var(--brand-blue);">' + scaledDisplay + '</div><div class="pill-detail">out of 36</div></div>'
+      + '<div class="score-pill"><div class="pill-label">Percentage</div><div class="pill-score">' + pct + '%</div></div>'
+      + '<div class="score-pill"><div class="pill-label">Correct</div><div class="pill-score" style="color:var(--green)">' + s.correct + '</div></div>'
+      + '<div class="score-pill"><div class="pill-label">Wrong</div><div class="pill-score" style="color:var(--red)">' + s.wrong.length + '</div></div>'
+      + '<div class="score-pill"><div class="pill-label">Skipped</div><div class="pill-score" style="color:var(--grey)">' + s.skipped + '</div></div>'
+      + timePill
+      + '</div>'
+      + (scoreRows ? partialNote : '')
+      + (scoreRows
+        ? '<div style="overflow-x:auto"><table class="score-table">'
+          + '<thead><tr><th>#</th><th>Your Answer</th><th>Correct Answer</th><th>Result</th><th>Topic</th></tr></thead>'
+          + '<tbody>' + scoreRows + '</tbody></table></div>'
+        : '<p style="font-size:13px;color:var(--grey);margin-bottom:16px;">No answers entered for this section.</p>')
+
+      // Performance Analysis
+      + '<div class="performance-analysis" style="margin-top:24px;">'
+      + '<div style="font-family:\'Playfair Display\',serif;font-size:17px;font-weight:600;color:var(--ink);margin-bottom:12px;">Performance Analysis</div>'
+      + '<div class="feedback-grid">'
+      + '<div class="feedback-box good"><h4>\u2705 What You Did Well</h4><ul>' + goodHTML + '</ul></div>'
+      + '<div class="feedback-box improve"><h4>\ud83d\udccc What to Work On</h4><ul>' + weakHTML + '</ul></div>'
+      + '</div></div>'
+
+      // Strategy Tips
+      + '<div class="ai-section pdf-break">'
+      + '<div class="ai-section-header">'
+      + '<div class="ai-icon">\ud83d\udca1</div>'
+      + '<div><h4>Strategy Tips — What to Study</h4><p>Targeted guidance based on your missed questions</p></div>'
+      + '</div>'
+      + '<div class="ai-body" id="ai-body-' + sec + '"></div></div>';
+
+    body.appendChild(card);
+    renderStudyTips(sec, weakTopics);
+  });
+
+  document.getElementById('report').style.display = 'block';
+  document.getElementById('report').scrollIntoView({ behavior: 'smooth' });
+}
+
+function renderStudyTips(sec, weakTopics) {
+  const container = document.getElementById('ai-body-' + sec);
+  if (!container) return;
+  const TIPS_BY_SECTION = { eng: ENG_TIPS, math: MATH_TIPS, read: READ_TIPS, sci: SCI_TIPS };
+  const tipsDict = TIPS_BY_SECTION[sec] || {};
+  const topics = Object.keys(weakTopics);
+
+  if (!topics.length) {
+    container.innerHTML = '<div style="font-size:14px;color:var(--green);padding:8px 0;">\u2705 No missed questions in this section — nothing to flag here. Keep it up!</div>';
+    return;
+  }
+
+  let html = '';
+  topics.forEach(function(topic) {
+    const td = tipsDict[topic] || { strategy: 'Review this topic carefully with a tutor or textbook.', tips: [] };
+    const qNums = weakTopics[topic];
+    html += '<div style="background:var(--white);border:1.5px solid var(--cream2);border-radius:12px;padding:16px 18px;margin-bottom:10px;">'
+      + '<div style="font-size:15px;font-weight:700;color:var(--ink);margin-bottom:10px;padding-bottom:8px;border-bottom:1.5px solid var(--cream2);">'
+      + topic + ' <span class="topic-tag">Q' + qNums.join(', Q') + '</span></div>'
+      + '<div style="font-size:13px;color:var(--ink2);margin-bottom:10px;"><strong>Strategy:</strong> ' + td.strategy + '</div>'
+      + (td.tips && td.tips.length
+        ? '<ul style="list-style:none;padding:0;margin:0;">'
+          + td.tips.map(function(t){
+              return '<li style="font-size:13px;color:var(--ink2);padding:5px 0 5px 16px;position:relative;border-bottom:1px solid var(--cream2);line-height:1.6;"><span style="position:absolute;left:0;color:var(--brand-blue);font-weight:700;">&bull;</span>' + t + '</li>';
+            }).join('')
+          + '</ul>'
+        : '');
+
+    const topicQuestions = getDataForSection(sec).filter(function(item) {
+      return item.t === topic && qNums.indexOf(item.q) !== -1;
+    });
+    if (topicQuestions.length) {
+      html += '<div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;color:var(--grey);margin:12px 0 8px;">Your Questions — Step-by-Step</div>';
+      topicQuestions.forEach(function(item) {
+        const val = state.answers[sec + '_' + item.q] || '\u2014';
+        html += '<div class="tip-block">'
+          + '<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">'
+          + '<span style="font-size:11px;font-weight:700;background:var(--brand-blue);color:var(--white);border-radius:4px;padding:2px 8px;white-space:nowrap;">Q' + item.q + (item.ns ? ' <span style="opacity:0.85;">(FT)</span>' : '') + '</span>'
+          + '<span style="font-size:12px;color:var(--grey);">Correct: ' + item.c + ' | Your answer: ' + (val+'').toUpperCase() + '</span>'
+          + '</div>'
+          + '<div style="font-size:13px;color:var(--ink2);line-height:1.65;">' + item.e + '</div>'
+          + '</div>';
+      });
+    }
+    html += '</div>';
+  });
+  container.innerHTML = html;
+}
+
+function resetAll() {
+  state.test = null; state.sections = []; state.answers = {}; state.sectionTimes = {};
+  document.getElementById('studentName').value = '';
+  document.getElementById('dateCompleted').value = '';
+  document.querySelectorAll('.test-btn').forEach(b => b.classList.remove('selected'));
+  document.querySelectorAll('.section-check').forEach(el => el.classList.remove('checked'));
+  document.getElementById('step3').classList.add('hidden');
+  document.getElementById('step4').classList.add('hidden');
+  document.getElementById('report').style.display = 'none';
+  document.getElementById('answer-sections').innerHTML = '';
+  document.getElementById('timing-inputs').innerHTML = '';
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+// ─── PDF EXPORT ──────────────────────────────────────────────────────────────
+async function downloadPDF() {
+  const btn = document.querySelector('.btn-gold');
+  const orig = btn ? btn.innerHTML : '';
+  if (btn) { btn.innerHTML = '⏳ Generating PDF…'; btn.disabled = true; }
+  try {
+    const { jsPDF } = window.jspdf;
+    const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+    const pw = pdf.internal.pageSize.getWidth(), ph = pdf.internal.pageSize.getHeight();
+    const margin = 8, imgW = pw - margin * 2;
+    function addFooter() {
+      pdf.setFontSize(8); pdf.setTextColor(180, 170, 160);
+      pdf.text('Wildewood Education Group LLC', pw / 2, ph - 4, { align: 'center' });
+      pdf.setTextColor(0, 0, 0);
+    }
+    const reportEl = document.getElementById('report');
+    const clone = reportEl.cloneNode(true);
+    clone.querySelectorAll('.no-print').forEach(function(el){el.remove();});
+    const wrapper = document.createElement('div');
+    wrapper.style.cssText = 'position:fixed;left:-9999px;top:0;width:900px;background:#f5f5f4;';
+    wrapper.appendChild(clone); document.body.appendChild(wrapper);
+    const SCALE = 1.8;
+    const cb = clone.querySelector('#reportBody');
+    const breakEls = cb ? cb.querySelectorAll('.pdf-break') : [];
+    const cloneTop = clone.getBoundingClientRect().top;
+    const breaks = [];
+    breakEls.forEach(function(el) {
+      breaks.push(Math.round((el.getBoundingClientRect().top - cloneTop) * SCALE));
+    });
+    breaks.sort(function(a,b){return a-b;});
+    const fc = await html2canvas(wrapper, { scale: SCALE, useCORS: true, backgroundColor: '#f5f5f4', width: 900 });
+    document.body.removeChild(wrapper);
+    const starts = [0].concat(breaks), ends = breaks.concat([fc.height]);
+    starts.forEach(function(sy, i) {
+      const ch = ends[i] - sy; if (ch <= 0) return;
+      const ih = (ch * imgW) / fc.width; let yOff = 0, rem = ih, pf = (i === 0);
+      while (rem > 0) {
+        const sh = Math.min(ph - margin * 2, rem);
+        const cp = document.createElement('canvas'); cp.width = fc.width;
+        cp.height = Math.max(1, Math.round((sh / ih) * ch));
+        cp.getContext('2d').drawImage(fc, 0, sy + Math.round((yOff / ih) * ch), fc.width, cp.height, 0, 0, fc.width, cp.height);
+        if (!pf) { addFooter(); pdf.addPage(); }
+        pdf.addImage(cp.toDataURL('image/jpeg', 0.92), 'JPEG', margin, margin, imgW, sh);
+        yOff += sh; rem -= sh; pf = false;
+      }
+    });
+    addFooter();
+    const n = document.getElementById('studentName').value.trim().replace(/\s+/g, '_') || 'Student';
+    pdf.save('ACT_Report_' + n + '_Test' + state.test + '.pdf');
+  } catch(err) {
+    alert('PDF generation failed: ' + err.message + '. Try Print → Save as PDF instead.');
+  } finally {
+    if (btn) { btn.innerHTML = orig; btn.disabled = false; }
+  }
+}
+</script>
+
+
+</body>
+</html>
